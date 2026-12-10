@@ -843,7 +843,14 @@ impl HistoryDAO {
     /// decoding or rewriting retained bodies. Deletion and aggregate updates
     /// commit atomically; transcript order need not match timestamp order.
     pub fn remove_messages(&self, session_id: i64, message_ids: &[&str]) -> Result<i64> {
-        let tx = self.conn.unchecked_transaction()?;
+        // IMMEDIATE takes the write lock up front. A deferred transaction
+        // reads first and upgrades at the DELETE; in WAL mode that upgrade
+        // fails at once with SQLITE_BUSY (the busy timeout does not apply) when
+        // another connection wrote in between, e.g. a second instance.
+        let tx = rusqlite::Transaction::new_unchecked(
+            &self.conn,
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
         let previous_updated_at: i64 = tx.query_row(
             "SELECT updated_at FROM sessions WHERE id = ?1",
             params![session_id],

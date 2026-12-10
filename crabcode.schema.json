@@ -587,6 +587,32 @@
         "compact_mode": {
           "description": "Alias for compactMode.",
           "type": "boolean"
+        },
+        "projectTree": {
+          "description": "Project tree panel. Each setting takes precedence over the value saved from the UI.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "width": {
+              "description": "Panel width in columns, border included (20-100). Default 32.",
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 100
+            },
+            "position": {
+              "description": "Side of the screen. Default right.",
+              "type": "string",
+              "enum": ["left", "right"]
+            },
+            "showIgnored": {
+              "description": "List .gitignore'd files (dimmed). Default false.",
+              "type": "boolean"
+            },
+            "compactFolders": {
+              "description": "Merge chains of single-child folders into one row (src/ui/components). Default true.",
+              "type": "boolean"
+            }
+          }
         }
       }
     },

@@ -30,6 +30,8 @@ pub enum WhichKeyAction {
     Quit,
     ShowCopyDialog,
     ToggleFileTree,
+    FocusFileTree,
+    FindInFileTree,
     ToggleGitPanel,
     ScrollUp,
     ScrollDown,
@@ -94,6 +96,16 @@ impl WhichKeyState {
                 key: "b".to_string(),
                 description: "Toggle project tree".to_string(),
                 target: BindingTarget::Action(WhichKeyAction::ToggleFileTree),
+            },
+            KeyBinding {
+                key: "p".to_string(),
+                description: "Project tree: browse & mention (keyboard)".to_string(),
+                target: BindingTarget::Action(WhichKeyAction::FocusFileTree),
+            },
+            KeyBinding {
+                key: "f".to_string(),
+                description: "Find a file in the project tree".to_string(),
+                target: BindingTarget::Action(WhichKeyAction::FindInFileTree),
             },
             KeyBinding {
                 key: "v".to_string(),

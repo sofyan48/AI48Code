@@ -109,6 +109,20 @@ impl SessionManager {
         }
         let history_dao = HistoryDAO::new_for_workspace(workspace)
             .map_err(|e| SessionError::PersistenceError(e.to_string()))?;
+        self.attach_history(history_dao)
+    }
+
+    /// Uses `history_dao` (for example a private test database) for history.
+    #[cfg(test)]
+    pub(crate) fn with_history_dao(
+        mut self,
+        history_dao: HistoryDAO,
+    ) -> Result<Self, SessionError> {
+        self.attach_history(history_dao)?;
+        Ok(self)
+    }
+
+    fn attach_history(&mut self, history_dao: HistoryDAO) -> Result<(), SessionError> {
         self.current_workspace_id = history_dao.current_workspace_id();
         self.current_workspace_path = history_dao.current_workspace_path().to_string();
         self.current_workspace_name = history_dao.current_workspace_name().to_string();

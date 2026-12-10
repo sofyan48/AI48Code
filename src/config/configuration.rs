@@ -592,10 +592,25 @@ pub enum ProviderTimeout {
     Disabled,
 }
 
+/// `tui.projectTree`: project panel settings. Each one, when set, takes
+/// priority over the value saved from the UI.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProjectTreeConfig {
+    /// Panel width in columns, border included.
+    pub width: Option<u16>,
+    /// `"left"` or `"right"`.
+    pub position: Option<String>,
+    /// List `.gitignore`d files (dimmed).
+    pub show_ignored: Option<bool>,
+    /// Merge single-child folder chains into one row.
+    pub compact_folders: Option<bool>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MergedConfig {
     pub theme: Option<String>,
     pub tui_compact_mode: Option<bool>,
+    pub tui_project_tree: ProjectTreeConfig,
     pub model: Option<String>,
     pub small_model: Option<String>,
     pub default_agent: Option<String>,
@@ -1383,6 +1398,28 @@ pub(crate) fn parse_merged_config(
         .and_then(Value::as_object)
         .and_then(|tui| tui.get("compactMode").or_else(|| tui.get("compact_mode")))
         .and_then(Value::as_bool);
+
+    if let Some(tree) = obj
+        .get("tui")
+        .and_then(Value::as_object)
+        .and_then(|tui| tui.get("projectTree").or_else(|| tui.get("project_tree")))
+        .and_then(Value::as_object)
+    {
+        let get = |camel: &str, snake: &str| tree.get(camel).or_else(|| tree.get(snake));
+        out.tui_project_tree = ProjectTreeConfig {
+            width: tree
+                .get("width")
+                .and_then(Value::as_u64)
+                .map(|w| w.min(u16::MAX as u64) as u16),
+            position: tree
+                .get("position")
+                .and_then(Value::as_str)
+                .map(|p| p.trim().to_ascii_lowercase())
+                .filter(|p| p == "left" || p == "right"),
+            show_ignored: get("showIgnored", "show_ignored").and_then(Value::as_bool),
+            compact_folders: get("compactFolders", "compact_folders").and_then(Value::as_bool),
+        };
+    }
 
     if let Some(Value::String(model)) = obj.get("model") {
         if !model.trim().is_empty() {
@@ -3070,6 +3107,31 @@ mod tests {
         assert!(!config.compaction.prune());
         assert_eq!(config.compaction.reserved(), Some(10_000));
         assert!(diagnostics.unimplemented_keys.is_empty());
+    }
+
+    #[test]
+    fn parses_tui_project_tree() {
+        let mut diagnostics = ConfigDiagnostics::default();
+        let config = parse_merged_config(
+            &json!({ "tui": { "projectTree": {
+                "width": 40, "position": "Left", "showIgnored": true, "compact_folders": false
+            } } }),
+            &mut diagnostics,
+        );
+        assert_eq!(
+            config.tui_project_tree,
+            ProjectTreeConfig {
+                width: Some(40),
+                position: Some("left".to_string()),
+                show_ignored: Some(true),
+                compact_folders: Some(false),
+            }
+        );
+        let config = parse_merged_config(
+            &json!({ "tui": { "projectTree": { "position": "top" } } }),
+            &mut diagnostics,
+        );
+        assert_eq!(config.tui_project_tree.position, None);
     }
 
     #[test]

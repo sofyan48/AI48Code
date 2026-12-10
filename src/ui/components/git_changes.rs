@@ -351,6 +351,12 @@ pub enum GitOp {
     Unstage(Vec<String>),
     Commit(String),
     Push,
+    /// `git fetch --prune`.
+    Fetch,
+    /// `git pull --ff-only` (never creates a merge commit).
+    Pull,
+    /// Throw away every change to this file (staged and unstaged).
+    Discard(ChangeRow),
 }
 
 impl GitOp {
@@ -360,12 +366,28 @@ impl GitOp {
             Self::Unstage(_) => "Unstaging…",
             Self::Commit(_) => "Committing…",
             Self::Push => "Pushing…",
+            Self::Fetch => "Fetching…",
+            Self::Pull => "Pulling…",
+            Self::Discard(_) => "Discarding…",
+        }
+    }
+
+    /// Short name for error toasts.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Stage(_) => "Stage",
+            Self::Unstage(_) => "Unstage",
+            Self::Commit(_) => "Commit",
+            Self::Push => "Push",
+            Self::Fetch => "Fetch",
+            Self::Pull => "Pull",
+            Self::Discard(_) => "Discard",
         }
     }
 
     /// Whether the result is worth a toast (staging is visible in the list).
     pub fn reports(&self) -> bool {
-        matches!(self, Self::Commit(_) | Self::Push)
+        !matches!(self, Self::Stage(_) | Self::Unstage(_))
     }
 }
 
@@ -395,7 +417,99 @@ pub fn run_op(root: &Path, op: &GitOp) -> Result<String, String> {
             Ok(format!("Committed {head}"))
         }
         GitOp::Push => push(root),
+        GitOp::Fetch => {
+            run(root, &["fetch", "--prune", "--quiet"])?;
+            Ok("Fetched".to_string())
+        }
+        GitOp::Pull => {
+            run(root, &["pull", "--ff-only", "--quiet"])?;
+            Ok("Pulled (fast-forward)".to_string())
+        }
+        GitOp::Discard(change) => {
+            discard(root, change)?;
+            Ok(format!("Discarded {}", change.rel))
+        }
     }
+}
+
+/// `:(literal)` keeps names with glob characters from expanding.
+fn literal(path: &str) -> String {
+    format!(":(literal){path}")
+}
+
+/// Restores a file to `HEAD`: untracked files are deleted, new files are
+/// removed, renames are undone, everything else is checked out again.
+fn discard(root: &Path, change: &ChangeRow) -> Result<(), String> {
+    let rel = literal(&change.rel);
+    match change.kind {
+        ChangeKind::Untracked => run(root, &["clean", "-f", "-q", "--", &rel]).map(drop),
+        ChangeKind::Added => run(root, &["rm", "-f", "-q", "--", &rel]).map(drop),
+        ChangeKind::Renamed => {
+            run(root, &["rm", "-f", "-q", "--", &rel])?;
+            if let Some(orig) = &change.orig_rel {
+                run(root, &["checkout", "HEAD", "--", &literal(orig)])?;
+            }
+            Ok(())
+        }
+        ChangeKind::Modified | ChangeKind::Deleted | ChangeKind::Conflict => {
+            run(root, &["checkout", "HEAD", "--", &rel]).map(drop)
+        }
+    }
+}
+
+/// Unified diff of one changed file against `HEAD` (staged and unstaged
+/// together); untracked files show as fully added. Truncated to `max_bytes`.
+pub fn file_diff(root: &Path, change: &ChangeRow, max_bytes: usize) -> Result<String, String> {
+    let base = ["--no-color", "--no-ext-diff"];
+    let rel = literal(&change.rel);
+    let out = if change.kind == ChangeKind::Untracked {
+        // `--no-index` exits 1 when the files differ, which they always do.
+        let output = git(root)
+            .arg("diff")
+            .args(base)
+            .args(["--no-index", "--", "/dev/null", &change.rel])
+            .output()
+            .map_err(|err| format!("could not run git: {err}"))?;
+        if output.status.code() == Some(1) || output.status.success() {
+            output.stdout
+        } else {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+    } else {
+        let mut paths = vec![rel];
+        paths.extend(change.orig_rel.as_deref().map(literal));
+        let mut args: Vec<&str> = vec!["diff"];
+        args.extend(base);
+        args.extend(["-M", "HEAD", "--"]);
+        args.extend(paths.iter().map(String::as_str));
+        match run(root, &args) {
+            Ok(out) => out,
+            Err(_) => {
+                // Before the first commit there is no HEAD: index + worktree.
+                let mut staged: Vec<&str> = vec!["diff", "--cached"];
+                staged.extend(base);
+                staged.push("--");
+                staged.extend(paths.iter().map(String::as_str));
+                let mut out = run(root, &staged)?;
+                let mut unstaged: Vec<&str> = vec!["diff"];
+                unstaged.extend(base);
+                unstaged.push("--");
+                unstaged.extend(paths.iter().map(String::as_str));
+                out.extend(run(root, &unstaged)?);
+                out
+            }
+        }
+    };
+    let mut text = String::from_utf8_lossy(&out).into_owned();
+    if text.len() > max_bytes {
+        let mut cut = max_bytes;
+        while !text.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        text.truncate(cut);
+        text.push_str("\n… (diff truncated)");
+    }
+    Ok(text)
 }
 
 fn push(root: &Path) -> Result<String, String> {

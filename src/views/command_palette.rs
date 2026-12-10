@@ -26,6 +26,11 @@ pub enum CommandPaletteAppAction {
     OpenStorage,
     SetFileTreeVisible(bool),
     FocusGitPanel,
+    FocusFileTree,
+    FindInFileTree,
+    /// Move the project tree to the left (`true`) or right side.
+    SetFileTreeOnLeft(bool),
+    SetFileTreeShowIgnored(bool),
     OpenSkillsDialog,
     OpenMcpDialog,
     OpenJobs,
@@ -35,13 +40,25 @@ pub enum CommandPaletteAppAction {
 #[derive(Debug)]
 pub struct CommandPaletteState {
     pub dialog: Dialog,
+    /// Project tree side and ignored-files state, for the toggle items.
+    file_tree_on_left: bool,
+    file_tree_show_ignored: bool,
 }
 
 impl CommandPaletteState {
     pub fn new() -> Self {
         Self {
             dialog: Dialog::with_items("Command Palette", Vec::new()).with_actions(base_actions()),
+            file_tree_on_left: false,
+            file_tree_show_ignored: false,
         }
+    }
+
+    /// Current project tree options, shown as "move"/"show ignored" toggles
+    /// by the next [`Self::refresh_items`].
+    pub fn set_file_tree_options(&mut self, on_left: bool, show_ignored: bool) {
+        self.file_tree_on_left = on_left;
+        self.file_tree_show_ignored = show_ignored;
     }
 
     pub fn refresh_items(
@@ -66,6 +83,42 @@ impl CommandPaletteState {
             compact_mode,
             file_tree_visible,
         );
+        let (side_id, side_name) = if self.file_tree_on_left {
+            ("file-tree-right", "Project Tree: Move to Right")
+        } else {
+            ("file-tree-left", "Project Tree: Move to Left")
+        };
+        let (ignored_id, ignored_name) = if self.file_tree_show_ignored {
+            ("file-tree-hide-ignored", "Project Tree: Hide Ignored Files")
+        } else {
+            ("file-tree-show-ignored", "Project Tree: Show Ignored Files")
+        };
+        for item in [
+            app_action_item(
+                side_id,
+                side_name,
+                "Appearance",
+                "Put the project panel on the other side",
+                None,
+                &["tree", "sidebar", "panel", "side", "left", "right", "move"],
+            ),
+            app_action_item(
+                ignored_id,
+                ignored_name,
+                "Appearance",
+                "List .gitignore'd files (dimmed) in the project tree",
+                None,
+                &["tree", "files", "ignored", "gitignore", "hidden", "target"],
+            ),
+        ] {
+            items.insert(
+                items
+                    .iter()
+                    .position(|item| item.group == "Appearance")
+                    .unwrap_or(items.len()),
+                item,
+            );
+        }
         items.insert(
             items
                 .iter()
@@ -220,6 +273,24 @@ fn action_for_item(item: &DialogItem) -> CommandPaletteAction {
             }
             "focus-git-panel" => {
                 CommandPaletteAction::RunAppAction(CommandPaletteAppAction::FocusGitPanel)
+            }
+            "focus-file-tree" => {
+                CommandPaletteAction::RunAppAction(CommandPaletteAppAction::FocusFileTree)
+            }
+            "file-tree-left" => {
+                CommandPaletteAction::RunAppAction(CommandPaletteAppAction::SetFileTreeOnLeft(true))
+            }
+            "file-tree-right" => CommandPaletteAction::RunAppAction(
+                CommandPaletteAppAction::SetFileTreeOnLeft(false),
+            ),
+            "file-tree-show-ignored" => CommandPaletteAction::RunAppAction(
+                CommandPaletteAppAction::SetFileTreeShowIgnored(true),
+            ),
+            "file-tree-hide-ignored" => CommandPaletteAction::RunAppAction(
+                CommandPaletteAppAction::SetFileTreeShowIgnored(false),
+            ),
+            "find-in-file-tree" => {
+                CommandPaletteAction::RunAppAction(CommandPaletteAppAction::FindInFileTree)
             }
             "show-file-tree" => CommandPaletteAction::RunAppAction(
                 CommandPaletteAppAction::SetFileTreeVisible(true),
@@ -508,6 +579,33 @@ fn core_palette_items(
             &["git", "commit", "push", "stage", "changes"],
         ),
     );
+    for item in [
+        app_action_item(
+            "find-in-file-tree",
+            "Project Tree: Find File",
+            "Workspace",
+            "Fuzzy-find a file or folder and mention it",
+            Some("ctrl+x f"),
+            &["find", "file", "search", "tree", "mention", "open"],
+        ),
+        app_action_item(
+            "focus-file-tree",
+            "Project Tree: Browse",
+            "Workspace",
+            "Walk the project tree with the keyboard and mention paths",
+            Some("ctrl+x p"),
+            &["tree", "files", "explorer", "folder", "mention", "browse"],
+        ),
+    ] {
+        items.insert(
+            items
+                .iter()
+                .position(|item| item.group == "Workspace")
+                .map(|idx| idx + 1)
+                .unwrap_or(items.len()),
+            item,
+        );
+    }
 
     let (id, name, description, hidden_tokens) = if file_tree_visible {
         (

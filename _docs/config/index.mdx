@@ -117,6 +117,23 @@ Use `tui.compactMode` to explicitly control compact mode and its sticky message 
 
 `compactMode` takes priority over the preference saved by `/compact-mode`. Without a config value, AI48Code restores the last `/compact-mode` choice; new installations default to enabled. `compact_mode` is accepted as an alias.
 
+Use `tui.projectTree` to set up the project tree panel:
+
+```jsonc title="ai48code.jsonc"
+{
+  "tui": {
+    "projectTree": {
+      "width": 40, // columns, border included (20–100, default 32)
+      "position": "left", // "left" or "right" (default)
+      "showIgnored": false, // list .gitignore'd files, dimmed
+      "compactFolders": true, // show src/ui/components as one row
+    },
+  },
+}
+```
+
+Each setting you put here takes priority over the value saved from the UI (dragging the border, "Project Tree: Move to Left/Right", or `i` for ignored files). Settings you leave out keep the saved value.
+
 ## Context compaction
 
 AI48Code applies the `compaction` settings to persisted TUI and ACP sessions. Request-time pruning is also inherited by print mode and subagents:

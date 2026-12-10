@@ -267,7 +267,8 @@ pub enum OverlayFocus {
     None,
     /// Typing into the project panel's git commit message box.
     GitCommitMessage,
-    /// Keyboard mode for the project panel's git Changes section (`ctrl+x v`).
+    /// Keyboard mode for the project panel: the file tree (`ctrl+x p`) or
+    /// the git Changes section (`ctrl+x v`).
     GitPanel,
     AgentsDialog,
     ModelsDialog,
@@ -918,6 +919,36 @@ impl ClientSessionState {
 }
 
 const FILE_TREE_VISIBLE_PREF: &str = "file_tree_visible";
+const FILE_TREE_WIDTH_PREF: &str = "file_tree_width";
+const FILE_TREE_POSITION_PREF: &str = "file_tree_position";
+const FILE_TREE_SHOW_IGNORED_PREF: &str = "file_tree_show_ignored";
+/// `{ "<workspace root>": { "dirs": [..], "at": <unix secs> } }`
+const FILE_TREE_EXPANDED_PREF: &str = "file_tree_expanded";
+/// Workspaces whose open folders are remembered (most recent first).
+const FILE_TREE_EXPANDED_MAX_ROOTS: usize = 50;
+
+/// Project tree with the settings saved from the UI (config overrides are
+/// applied later by [`App::apply_project_tree_config`]).
+fn file_tree_from_prefs(
+    visible: bool,
+    prefs_dao: Option<&crate::persistence::PrefsDAO>,
+) -> crate::ui::components::file_tree::FileTree {
+    use crate::ui::components::file_tree::{FileTree, PanelPosition};
+    let mut tree = FileTree::new(visible);
+    let pref = |key: &str| prefs_dao.and_then(|dao| dao.get_json_pref(key).ok().flatten());
+    if let Some(width) = pref(FILE_TREE_WIDTH_PREF).and_then(|v| v.as_u64()) {
+        tree.set_width(width.min(u16::MAX as u64) as u16);
+    }
+    if let Some(position) =
+        pref(FILE_TREE_POSITION_PREF).and_then(|v| v.as_str().and_then(PanelPosition::parse))
+    {
+        tree.set_position(position);
+    }
+    if let Some(show) = pref(FILE_TREE_SHOW_IGNORED_PREF).and_then(|v| v.as_bool()) {
+        tree.set_show_ignored(show);
+    }
+    tree
+}
 /// Staged diff budget sent to the model for an AI commit message.
 const COMMIT_MESSAGE_DIFF_BYTES: usize = 12_000;
 
@@ -1259,7 +1290,7 @@ impl App {
             pending_chat_message_click: None,
             api_key_input,
             custom_provider_form: Default::default(),
-            file_tree: crate::ui::components::file_tree::FileTree::new(file_tree_visible),
+            file_tree: file_tree_from_prefs(file_tree_visible, prefs_dao.as_ref()),
             provider_oauth_receiver: None,
             provider_oauth_in_progress: None,
             mcp_oauth_receiver: None,
@@ -1501,6 +1532,7 @@ impl App {
         let provider_timeouts = loaded_config.merged_config.provider_timeouts.clone();
         let colors = self.get_current_theme_colors();
 
+        self.apply_project_tree_config(&loaded_config.merged_config.tui_project_tree);
         let configured_compact_mode = loaded_config.merged_config.tui_compact_mode;
         let persisted_compact_mode = if configured_compact_mode.is_none() {
             prefs_dao
@@ -3876,7 +3908,124 @@ impl App {
     /// Lands panel background work (git status, git ops, AI message) while
     /// idle. Returns whether the screen should be redrawn.
     pub fn poll_file_tree(&mut self) -> bool {
-        self.file_tree.poll_background()
+        let changed = self.file_tree.poll_background();
+        self.save_file_tree_prefs();
+        changed
+    }
+
+    /// `tui.projectTree` settings win over the values saved from the UI.
+    fn apply_project_tree_config(
+        &mut self,
+        config: &crate::config::configuration::ProjectTreeConfig,
+    ) {
+        use crate::ui::components::file_tree::PanelPosition;
+        if let Some(width) = config.width {
+            self.file_tree.set_width(width);
+        }
+        if let Some(position) = config.position.as_deref().and_then(PanelPosition::parse) {
+            self.file_tree.set_position(position);
+        }
+        if let Some(show) = config.show_ignored {
+            self.file_tree.set_show_ignored(show);
+        }
+        if let Some(compact) = config.compact_folders {
+            self.file_tree.set_compact_folders(compact);
+        }
+    }
+
+    /// Stores panel settings changed from the UI (drag width, ignored files,
+    /// open folders) in the prefs DB.
+    fn save_file_tree_prefs(&mut self) {
+        use crate::ui::components::file_tree::PanelPrefChange;
+        let changes = self.file_tree.take_pref_changes();
+        if changes.is_empty() {
+            return;
+        }
+        let Ok(dao) = crate::persistence::PrefsDAO::new() else {
+            return;
+        };
+        for change in changes {
+            let _ = match change {
+                PanelPrefChange::Width(width) => {
+                    dao.set_json_pref(FILE_TREE_WIDTH_PREF, &serde_json::json!(width))
+                }
+                PanelPrefChange::ShowIgnored(show) => {
+                    dao.set_json_pref(FILE_TREE_SHOW_IGNORED_PREF, &serde_json::json!(show))
+                }
+                PanelPrefChange::Expanded { root, dirs } => {
+                    let mut saved = dao
+                        .get_json_pref(FILE_TREE_EXPANDED_PREF)
+                        .ok()
+                        .flatten()
+                        .and_then(|v| match v {
+                            serde_json::Value::Object(map) => Some(map),
+                            _ => None,
+                        })
+                        .unwrap_or_default();
+                    let at = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |d| d.as_secs());
+                    saved.insert(
+                        root.to_string_lossy().into_owned(),
+                        serde_json::json!({ "dirs": dirs, "at": at }),
+                    );
+                    if saved.len() > FILE_TREE_EXPANDED_MAX_ROOTS {
+                        let mut by_age: Vec<(String, u64)> = saved
+                            .iter()
+                            .map(|(k, v)| (k.clone(), v["at"].as_u64().unwrap_or(0)))
+                            .collect();
+                        by_age.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
+                        for (key, _) in by_age.into_iter().skip(FILE_TREE_EXPANDED_MAX_ROOTS) {
+                            saved.remove(&key);
+                        }
+                    }
+                    dao.set_json_pref(FILE_TREE_EXPANDED_PREF, &serde_json::Value::Object(saved))
+                }
+            };
+        }
+    }
+
+    /// Re-opens the folders saved for `root`.
+    fn restore_file_tree_expanded(&mut self, root: &std::path::Path) {
+        let Ok(dao) = crate::persistence::PrefsDAO::new() else {
+            return;
+        };
+        let dirs: Vec<String> = dao
+            .get_json_pref(FILE_TREE_EXPANDED_PREF)
+            .ok()
+            .flatten()
+            .and_then(|saved| {
+                saved
+                    .get(root.to_string_lossy().as_ref())?
+                    .get("dirs")?
+                    .as_array()
+                    .cloned()
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect();
+        self.file_tree.restore_expanded(dirs);
+    }
+
+    fn set_file_tree_position(
+        &mut self,
+        position: crate::ui::components::file_tree::PanelPosition,
+    ) {
+        self.file_tree.set_position(position);
+        if let Ok(dao) = crate::persistence::PrefsDAO::new() {
+            let _ = dao.set_json_pref(
+                FILE_TREE_POSITION_PREF,
+                &serde_json::json!(position.as_str()),
+            );
+        }
+    }
+
+    fn set_file_tree_show_ignored(&mut self, show: bool) {
+        self.file_tree.set_show_ignored(show);
+        if let Ok(dao) = crate::persistence::PrefsDAO::new() {
+            let _ = dao.set_json_pref(FILE_TREE_SHOW_IGNORED_PREF, &serde_json::json!(show));
+        }
     }
 
     fn blur_commit_input(&mut self) {
@@ -3905,11 +4054,50 @@ impl App {
     /// `ctrl+x v` / `/git`: drive the Changes section with the keyboard.
     /// Shows the panel first when hidden; pressing it again leaves the mode.
     fn toggle_git_panel(&mut self) {
+        self.toggle_panel_keyboard(crate::ui::components::file_tree::PanelSection::Changes);
+    }
+
+    /// `ctrl+x p`: walk the project tree with the keyboard.
+    fn toggle_tree_keyboard(&mut self) {
+        self.toggle_panel_keyboard(crate::ui::components::file_tree::PanelSection::Tree);
+    }
+
+    /// `ctrl+x f`: fuzzy-find a path in the project tree.
+    fn find_in_file_tree(&mut self) {
+        use crate::ui::components::file_tree::PanelSection;
+        let in_tree = self.overlay_focus == OverlayFocus::GitPanel
+            && self.file_tree.section() == PanelSection::Tree;
+        if !in_tree {
+            self.toggle_panel_keyboard(PanelSection::Tree);
+        }
+        if self.overlay_focus == OverlayFocus::GitPanel {
+            self.file_tree.open_find();
+        }
+    }
+
+    /// Enters panel keyboard mode on `section`; leaves it when that section
+    /// already has focus, and switches when the other one does.
+    fn toggle_panel_keyboard(&mut self, section: crate::ui::components::file_tree::PanelSection) {
+        use crate::ui::components::file_tree::PanelSection;
         if matches!(
             self.overlay_focus,
             OverlayFocus::GitPanel | OverlayFocus::GitCommitMessage
         ) {
-            self.exit_git_panel();
+            if self.file_tree.section() == section {
+                self.exit_git_panel();
+                return;
+            }
+            if section == PanelSection::Changes && self.file_tree.git().is_none() {
+                push_toast(Toast::new(
+                    "Not a git repository",
+                    ToastLevel::Warning,
+                    Some(std::time::Duration::from_secs(4)),
+                ));
+                return;
+            }
+            self.file_tree.set_commit_focus(false);
+            self.file_tree.focus_section(section);
+            self.overlay_focus = OverlayFocus::GitPanel;
             return;
         }
         if !self.file_tree.visible {
@@ -3924,10 +4112,15 @@ impl App {
         };
         if self.last_frame_size.width > 0 && self.file_tree.split(self.last_frame_size).1.is_none()
         {
-            warn("Widen the terminal (92+ columns) to use the git panel");
+            warn(&format!(
+                "Widen the terminal ({}+ columns) to use the project panel",
+                crate::ui::components::file_tree::MIN_PANEL_WIDTH
+                    + crate::ui::components::file_tree::MIN_MAIN_WIDTH
+            ));
             return;
         }
-        if self.file_tree.git().is_none()
+        if section == PanelSection::Changes
+            && self.file_tree.git().is_none()
             && !self.file_tree.has_pending_work()
             && self.file_tree.root().is_some()
         {
@@ -3940,7 +4133,7 @@ impl App {
             return;
         }
         self.overlay_focus = OverlayFocus::GitPanel;
-        self.file_tree.set_panel_focus(true);
+        self.file_tree.focus_section(section);
     }
 
     fn toggle_file_tree(&mut self) {
@@ -4491,6 +4684,13 @@ impl App {
                 match self.file_tree.handle_panel_key(key) {
                     PanelKeyAction::Continue => {}
                     PanelKeyAction::Exit => self.exit_git_panel(),
+                    PanelKeyAction::InsertMention { path, close } => {
+                        // Same shape the `@` file autocomplete inserts.
+                        self.input.insert_str(&format!("@{path} "));
+                        if close {
+                            self.exit_git_panel();
+                        }
+                    }
                     PanelKeyAction::FocusCommitInput => {
                         self.overlay_focus = OverlayFocus::GitCommitMessage;
                         self.file_tree.set_commit_focus(true);
@@ -4958,6 +5158,14 @@ impl App {
                     crate::views::which_key::WhichKeyAction::ToggleFileTree => {
                         self.overlay_focus = OverlayFocus::None;
                         self.toggle_file_tree();
+                    }
+                    crate::views::which_key::WhichKeyAction::FocusFileTree => {
+                        self.overlay_focus = OverlayFocus::None;
+                        self.toggle_tree_keyboard();
+                    }
+                    crate::views::which_key::WhichKeyAction::FindInFileTree => {
+                        self.overlay_focus = OverlayFocus::None;
+                        self.find_in_file_tree();
                     }
                     crate::views::which_key::WhichKeyAction::NewSession => {
                         self.overlay_focus = OverlayFocus::None;
@@ -5818,6 +6026,15 @@ impl App {
                 }
                 FileTreeAction::GenerateCommitMessage => {
                     self.generate_commit_message();
+                    return;
+                }
+                FileTreeAction::FocusPanel(section) => {
+                    if self.overlay_focus == OverlayFocus::SuggestionsPopup {
+                        clear_suggestions(&mut self.suggestions_popup_state);
+                    }
+                    self.file_tree.set_commit_focus(false);
+                    self.file_tree.focus_section(section);
+                    self.overlay_focus = OverlayFocus::GitPanel;
                     return;
                 }
                 FileTreeAction::FocusCommitInput => {
@@ -6720,6 +6937,9 @@ impl App {
             (_, OverlayFocus::GitCommitMessage) => {
                 self.file_tree.insert_commit_text(&text);
             }
+            (_, OverlayFocus::GitPanel) => {
+                self.file_tree.insert_filter_text(&text);
+            }
             (_, OverlayFocus::SuggestionsPopup) => {
                 if self.is_subagent_session_active() {
                     clear_suggestions(&mut self.suggestions_popup_state);
@@ -6791,6 +7011,10 @@ impl App {
         let thinking_visible = self.chat_state.chat.thinking_visible();
         let compact_mode = self.chat_state.compact_mode;
         let is_chat = self.can_open_find_bar();
+        self.command_palette_state.set_file_tree_options(
+            self.file_tree.position() == crate::ui::components::file_tree::PanelPosition::Left,
+            self.file_tree.show_ignored(),
+        );
         self.command_palette_state.refresh_items(
             &self.command_registry,
             is_chat,
@@ -7035,6 +7259,25 @@ impl App {
                     CommandPaletteAppAction::FocusGitPanel => {
                         self.overlay_focus = OverlayFocus::None;
                         self.toggle_git_panel();
+                    }
+                    CommandPaletteAppAction::FocusFileTree => {
+                        self.overlay_focus = OverlayFocus::None;
+                        self.toggle_tree_keyboard();
+                    }
+                    CommandPaletteAppAction::FindInFileTree => {
+                        self.overlay_focus = OverlayFocus::None;
+                        self.find_in_file_tree();
+                    }
+                    CommandPaletteAppAction::SetFileTreeOnLeft(left) => {
+                        use crate::ui::components::file_tree::PanelPosition;
+                        self.set_file_tree_position(if left {
+                            PanelPosition::Left
+                        } else {
+                            PanelPosition::Right
+                        });
+                    }
+                    CommandPaletteAppAction::SetFileTreeShowIgnored(show) => {
+                        self.set_file_tree_show_ignored(show);
                     }
                     CommandPaletteAppAction::SetFileTreeVisible(visible) => {
                         if self.file_tree.visible != visible {
@@ -12334,6 +12577,7 @@ impl App {
         });
 
         let mut handled = false;
+        let mut edited_paths = Vec::new();
 
         if let Some(chat) = self.chat_for_session_mut(session_id) {
             if let Some(idx) = target_idx {
@@ -12434,6 +12678,17 @@ impl App {
                         }
                     }
 
+                    if v.get("status").and_then(|s| s.as_str()) != Some("error") {
+                        let call_args = msg
+                            .tool_call_part_data(&result.tool_call_id)
+                            .and_then(|call| call.get("args"));
+                        edited_paths = crate::ui::components::chat::edited_file_paths(
+                            &result.name,
+                            v.get("args").or(call_args),
+                            v.get("metadata"),
+                        );
+                    }
+
                     if msg.role == crate::session::types::MessageRole::Assistant {
                         msg.add_or_update_tool_result_part(v);
                     } else {
@@ -12462,6 +12717,11 @@ impl App {
                     chat.add_message(crate::session::types::Message::tool(content.to_string()));
                 }
             }
+        }
+
+        // Mark and reveal what the agent (or a subagent) just changed.
+        for path in &edited_paths {
+            self.file_tree.mark_agent_edit(path);
         }
 
         self.mark_streaming_snapshot_pending(session_id);
@@ -13656,8 +13916,12 @@ impl App {
 
         if let Some(tree_area) = tree_area {
             let root = std::path::PathBuf::from(&status_cwd);
-            self.file_tree.set_root(&root);
+            if self.file_tree.set_root(&root) {
+                self.restore_file_tree_expanded(&root);
+            }
             self.file_tree.render(f, tree_area, &colors);
+            // A diff opened from the Changes section covers the main view.
+            self.file_tree.render_diff(f, main_area, &colors);
         }
 
         if self.overlay_focus == OverlayFocus::AgentsDialog
@@ -14558,6 +14822,101 @@ mod tests {
     }
 
     #[test]
+    fn tree_keyboard_mode_mentions_and_switches_sections() {
+        use crate::ui::components::file_tree::PanelSection;
+        use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        use ratatui::{backend::TestBackend, Terminal};
+        let dir = crate::ui::components::git_changes::test_support::repo();
+        let mut app = test_app();
+        app.cwd = dir.path().to_string_lossy().into_owned();
+        app.file_tree = crate::ui::components::file_tree::FileTree::new(true);
+        let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        app.file_tree.wait_for_git();
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        let key = |code| KeyEvent::new(code, KeyModifiers::NONE);
+
+        // ctrl+x p: Enter on the first row (src/) mentions the folder.
+        app.toggle_tree_keyboard();
+        assert_eq!(app.overlay_focus, OverlayFocus::GitPanel);
+        assert_eq!(app.file_tree.section(), PanelSection::Tree);
+        app.handle_keys(key(KeyCode::Enter));
+        assert_eq!(app.input.get_text(), "@src/ ");
+        assert_eq!(app.overlay_focus, OverlayFocus::None);
+
+        // ctrl+x f: typed text goes to the filter, not the chat input.
+        app.find_in_file_tree();
+        assert!(app.file_tree.filter_open());
+        app.file_tree.wait_for_git();
+        for c in "main".chars() {
+            app.handle_keys(key(KeyCode::Char(c)));
+        }
+        app.handle_keys(key(KeyCode::Enter));
+        assert_eq!(app.input.get_text(), "@src/ @src/main.rs ");
+        assert_eq!(app.overlay_focus, OverlayFocus::None);
+
+        // ctrl+x v from the tree moves to Changes; ctrl+x v again leaves.
+        app.toggle_tree_keyboard();
+        app.toggle_git_panel();
+        assert_eq!(app.overlay_focus, OverlayFocus::GitPanel);
+        assert_eq!(app.file_tree.section(), PanelSection::Changes);
+        app.toggle_git_panel();
+        assert_eq!(app.overlay_focus, OverlayFocus::None);
+    }
+
+    #[test]
+    fn project_tree_width_side_and_open_folders_persist() {
+        use crate::ui::components::file_tree::{FileTree, PanelPosition};
+        use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+        use ratatui::{backend::TestBackend, Terminal};
+        let root = tempfile::tempdir().unwrap();
+        let workspace = root.path().canonicalize().unwrap();
+        std::fs::create_dir_all(workspace.join("zz_dir/inner")).unwrap();
+        std::fs::write(workspace.join("zz_dir/inner/a.rs"), "").unwrap();
+        std::fs::write(workspace.join("zz_dir/b.rs"), "").unwrap();
+
+        let mut app = test_app();
+        app.cwd = workspace.to_string_lossy().into_owned();
+        app.file_tree = FileTree::new(true);
+        // Left side: toasts from parallel tests draw top-right, away from here.
+        app.set_file_tree_position(PanelPosition::Left);
+        let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        assert_eq!(app.content_area().x, 32);
+
+        let mouse = |kind, column, row| MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        // Drag the border (last panel column) 10 cells to the right.
+        app.handle_mouse_event(mouse(MouseEventKind::Down(MouseButton::Left), 31, 10));
+        app.handle_mouse_event(mouse(MouseEventKind::Drag(MouseButton::Left), 41, 10));
+        app.handle_mouse_event(mouse(MouseEventKind::Up(MouseButton::Left), 41, 10));
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        assert_eq!(app.content_area().x, 42);
+        // Open zz_dir/ (the only row).
+        app.handle_mouse_event(mouse(MouseEventKind::Down(MouseButton::Left), 3, 1));
+        app.poll_file_tree();
+
+        // A fresh panel built from prefs restores all of it.
+        let dao = crate::persistence::PrefsDAO::new().unwrap();
+        app.file_tree = file_tree_from_prefs(true, Some(&dao));
+        assert_eq!(app.file_tree.width(), 42);
+        assert_eq!(app.file_tree.position(), PanelPosition::Left);
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        let names: Vec<String> = app
+            .file_tree
+            .rows()
+            .iter()
+            .map(|r| r.name.clone())
+            .collect();
+        assert_eq!(names, ["zz_dir", "inner", "b.rs"]);
+        app.set_file_tree_position(PanelPosition::Right);
+    }
+
+    #[test]
     fn project_tree_renders_on_the_right_and_click_inserts_mention() {
         use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
         use ratatui::{backend::TestBackend, Terminal};
@@ -14596,10 +14955,14 @@ mod tests {
         });
         assert_eq!(app.input.get_text(), "@hello.rs ");
 
-        // Narrow terminals drop the panel and give the chat the full width.
-        let mut narrow = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        // Narrower terminals shrink the panel, then drop it and give the
+        // chat the full width.
+        let mut shrunk = Terminal::new(TestBackend::new(85, 24)).unwrap();
+        shrunk.draw(|frame| app.render(frame)).unwrap();
+        assert_eq!(app.content_area().width, 60);
+        let mut narrow = Terminal::new(TestBackend::new(79, 24)).unwrap();
         narrow.draw(|frame| app.render(frame)).unwrap();
-        assert_eq!(app.content_area().width, 80);
+        assert_eq!(app.content_area().width, 79);
     }
 
     #[test]

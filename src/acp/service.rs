@@ -5144,8 +5144,12 @@ mod tests {
 
         tokio::task::LocalSet::new().run_until(async {
             let workspace = tempfile::tempdir().unwrap();
-            let mut manager = SessionManager::new()
-                .with_history_for_workspace(workspace.path()).unwrap();
+            // A private database: loading history marks every active session
+            // interrupted (crash recovery), so a parallel test opening the
+            // shared test database would flip this session's status.
+            let db_path = workspace.path().join("history.db");
+            let open_db = || crate::persistence::HistoryDAO::open_test_database(&db_path).unwrap();
+            let mut manager = SessionManager::new().with_history_dao(open_db()).unwrap();
             let session_id = manager.create_session(Some("ACP cancellation regression".into()));
             let db_id = manager.get_db_id(&session_id).unwrap();
             manager.set_session_status(
@@ -5250,7 +5254,7 @@ mod tests {
                 assert!(assistant.was_interrupted);
                 drop(manager);
                 // A fresh DAO verifies the real database, not just the in-memory message.
-                let dao = crate::persistence::HistoryDAO::new_for_workspace(workspace.path()).unwrap();
+                let dao = open_db();
                 assert_eq!(dao.get_session(db_id).unwrap().unwrap().status, "interrupted");
                 let messages = dao.get_messages(db_id).unwrap();
                 assert_eq!(messages.len(), 1);
@@ -5276,7 +5280,7 @@ mod tests {
                     ).unwrap();
                     assert!(!next.is_cancelled());
                     assert!(service.sessions.lock().await.active_prompts.contains(&session_id));
-                    let dao = crate::persistence::HistoryDAO::new_for_workspace(workspace.path()).unwrap();
+                    let dao = open_db();
                     assert_eq!(dao.get_session(db_id).unwrap().unwrap().status, "streaming");
                     service.cancel_session(&session_id).await;
                     assert!(next.is_cancelled(), "the new turn retains its cancellation token");

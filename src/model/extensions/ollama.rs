@@ -292,7 +292,9 @@ pub fn test_cache_lock() -> std::sync::MutexGuard<'static, ()> {
     TEST_CACHE_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
-        .expect("ollama test cache lock")
+        // Recover from poisoning: one failing test must not fail every other
+        // test that takes this lock.
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 #[cfg(test)]

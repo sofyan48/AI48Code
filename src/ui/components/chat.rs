@@ -1238,6 +1238,30 @@ fn push_tool_path_refs(
     }
 }
 
+/// Files a successful write/edit-style tool call changed, as given in its
+/// arguments (relative paths are workspace-relative). Empty for other tools.
+pub(crate) fn edited_file_paths(
+    name: &str,
+    args: Option<&JsonValue>,
+    metadata: Option<&JsonValue>,
+) -> Vec<std::path::PathBuf> {
+    if !matches!(
+        name,
+        "write" | "edit" | "multiedit" | "apply_patch" | "write_files"
+    ) {
+        return Vec::new();
+    }
+    let mut paths = Vec::new();
+    push_tool_path_refs(
+        name,
+        args.and_then(JsonValue::as_object),
+        metadata.and_then(JsonValue::as_object),
+        None,
+        &mut paths,
+    );
+    paths
+}
+
 fn tool_path_candidates(message: &Message) -> Vec<std::path::PathBuf> {
     let mut candidates = Vec::new();
 
@@ -7739,6 +7763,36 @@ use ratatui::text::Text;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn edited_file_paths_reads_write_edit_and_patch_args() {
+        use serde_json::json;
+        let paths = |name: &str, args: serde_json::Value| {
+            super::edited_file_paths(name, Some(&args), None)
+                .into_iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            paths("edit", json!({"file_path": "src/a.rs"})),
+            ["src/a.rs"]
+        );
+        assert_eq!(
+            paths("write", json!({"filePath": "/abs/b.rs"})),
+            ["/abs/b.rs"]
+        );
+        assert_eq!(
+            paths(
+                "write_files",
+                json!({"files": [{"file_path": "x.rs"}, {"file_path": "y.rs"}]})
+            ),
+            ["x.rs", "y.rs"]
+        );
+        let patch = "*** Begin Patch\n*** Update File: src/c.rs\n@@\n-a\n+b\n*** End Patch";
+        assert_eq!(paths("apply_patch", json!({"patch": patch})), ["src/c.rs"]);
+        // Reads are not edits.
+        assert!(paths("read", json!({"file_path": "src/a.rs"})).is_empty());
+    }
+
     use super::*;
     use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     use ratatui::layout::Rect;
@@ -9081,11 +9135,13 @@ mod tests {
     #[test]
     fn test_edit_tool_renders_codex_style_diff_summary() {
         let chat = Chat::new();
+        // Absolute paths inside the working directory render relative to it.
+        let file_path = std::env::current_dir().unwrap().join("README.md");
         let content = serde_json::json!({
             "name": "edit",
             "status": "ok",
             "args": {
-                "file_path": "/Users/carlo/Desktop/Projects/ai48code/README.md",
+                "file_path": file_path.to_string_lossy(),
                 "old_string": "alpha\nbeta\nomega",
                 "new_string": "alpha\nbravo\nomega",
             },
@@ -10794,10 +10850,16 @@ codex exec --skip-git-repo-check \
             .find(|m| m.role == MessageRole::Assistant)
             .expect("assistant message");
         let tps = msg.tokens_per_sec.expect("expected billed TPS");
+        // Compare against the measured duration instead of a fixed rate: a
+        // busy machine (parallel tests) stretches the 300ms sleep.
+        let duration_ms = msg.duration_ms.expect("decode duration");
+        let billed_tps = 300.0 / (duration_ms as f64 / 1000.0);
         assert!(
-            tps > 500.0,
-            "final TPS should come from billed output, not the text estimate: got {tps}"
+            (tps - billed_tps).abs() < 0.01,
+            "final TPS should come from billed output, not the text estimate: \
+             got {tps}, billed {billed_tps} over {duration_ms}ms"
         );
+        assert_eq!(msg.output_tokens, Some(300));
     }
 
     #[test]

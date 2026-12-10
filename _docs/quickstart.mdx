@@ -141,11 +141,39 @@ Once you're in AI48Code:
 | `/tree` or `Ctrl+X b` | Show or hide the project tree          |
 | `/exit` or `Ctrl+C` | Quit                                     |
 
-The project tree on the right lists the active workspace (`.gitignore`d files and `.git/` are hidden). Click a folder to expand or collapse it, click a file to insert `@path` into your prompt, and scroll with the mouse wheel. It hides automatically when the terminal is narrower than 92 columns, and the on/off choice is remembered.
+The project tree on the right lists the active workspace (`.gitignore`d files and `.git/` are hidden). Click a folder to expand or collapse it, click a file to insert `@path` into your prompt, and scroll with the mouse wheel. Right-click (or Shift/Alt+click) any row, folders included, to insert it as a mention (`@src/` for a folder).
+
+- **Layout.** Drag the panel's border to resize it. "Project Tree: Move to Left/Right" in the command palette switches sides. In a narrow terminal the panel shrinks first and hides below 80 columns. The on/off choice, width, side, and the folders you opened (per workspace) are remembered.
+- **Folders.** A chain of folders that each hold a single folder shows as one row (`src/ui/components`). Symlinked folders open like folders. A folder with more than 1,000 entries lists the first 1,000 and ends with a "… N more" row. Long names are shortened in the middle so the extension stays visible.
+- **Ignored files.** Press `i` in keyboard mode (or "Project Tree: Show Ignored Files" in the command palette) to also list `.gitignore`d files such as `target/` or `.env`, dimmed. Search then finds them too.
+- **Title.** In a git repository the title shows the branch and how far it is ahead (`↑n`) or behind (`↓n`) its upstream. Click `⟳` to fetch and `↓n` to pull (fast-forward only).
+- **Refresh.** Open folders are re-read on a background thread every few seconds, so large trees don't stall typing.
+
+Rows show what changed:
+
+- In a git repository, changed files are colored and carry their git status at the right edge (`M`, `A`, `U`, `R`, `!`), and folders that contain changes show `•`.
+- Files the agent writes or edits are marked with `✦` (and so are the folders above them). The tree opens the folders down to each edited file and scrolls it into view.
+
+Press `Ctrl+X p` (or "Project Tree: Browse" in the command palette) to use the tree with the keyboard, or `Ctrl+X f` ("Project Tree: Find File") to jump straight to search:
+
+| Key                       | Action                                                         |
+| ------------------------- | -------------------------------------------------------------- |
+| `↑` / `↓` (`k`/`j`)       | Move the selection                                             |
+| `→` / `l`                 | Open a folder, or step into an open one                        |
+| `←` / `h`                 | Close a folder, or jump to its parent                          |
+| `Enter`                   | Mention the selected file or folder and return to the prompt   |
+| `Space`                   | Mention it and keep browsing                                   |
+| `/`                       | Fuzzy-find any path in the workspace                           |
+| `i`                       | Show or hide ignored files                                     |
+| `Tab`                     | Switch to the git Changes section (and back)                   |
+| `Esc`                     | Leave keyboard mode                                            |
+
+While searching, type to filter, use `↑` / `↓` to pick a match, `Enter` to mention it, `→` to reveal it in the tree, and `Esc` to go back to the tree.
 
 In a git repository, a **Changes** section below the tree works like a small git panel:
 
 - Each file shows a stage checkbox (`[ ]` unstaged, `[~]` partly staged, `[x]` staged) and its status: `M` modified, `A` added, `U` untracked, `D` deleted, `R` renamed, `!` conflict. Click the checkbox to stage or unstage the file, or the checkbox in the header to stage or unstage everything. Click the file name to insert `@path` into your prompt.
+- Right-click a file (or press `d` in keyboard mode) to see its diff over the chat. Scroll with `j`/`k`, the mouse wheel, or `Space`; `Esc` closes it.
 - Click **Commit message**, type a message, and press Enter (or click **[Commit]**) to commit the staged files. Esc leaves the message box.
 - Click **✦** at the right edge of the message box to have AI write a one-line [Conventional Commits](https://www.conventionalcommits.org/) message from the staged diff. It uses `small_model` when configured, otherwise the active model, and replaces the text in the box so you can edit it before committing. Content of sensitive staged files (such as `.env` or private keys) is never sent, only their names, and large diffs are truncated to about 12 KB.
 - **[Push ↑n]** pushes your commits (`↓n` means the remote is ahead). On a branch without an upstream the button reads **[Publish]** and runs `git push -u origin HEAD`.
@@ -162,7 +190,13 @@ Prefer the keyboard? Press `Ctrl+X v` (or run `/git`, or "Git: Stage, Commit, Pu
 | `c` or `Enter`      | Write the commit message (`Enter` commits, `Esc` goes back) |
 | `g`                 | ✦ Write the message with AI                                |
 | `p`                 | Push (or publish the branch)                               |
+| `f` / `u`           | Fetch / pull (fast-forward only)                           |
+| `d`                 | Show the selected file's diff                              |
+| `x`                 | Discard the selected file's changes (asks: press `y`)      |
+| `Tab`               | Switch to the project tree                                 |
 | `Esc`               | Leave git mode                                             |
+
+Discarding restores the file to the last commit, staged and unstaged changes alike: untracked files are deleted, newly added files are removed, and renames are undone. This cannot be undone.
 
 Git runs in the background and never prompts in the terminal: if a push needs credentials that are not already available (SSH agent, credential helper), it fails with an error toast instead of hanging. The list refreshes every few seconds.
 

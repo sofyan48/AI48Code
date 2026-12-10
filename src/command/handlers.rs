@@ -1474,6 +1474,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_handle_connect_no_args() {
+        // Shares the models.dev test cache file with the snapshot tests.
+        let _snapshot_lock = crate::model::effective_catalog::lock_snapshot_for_test();
         let _ = crate::persistence::AuthDAO::cleanup_test();
         let _ = crate::model::discovery::Discovery::cleanup_test();
 
@@ -1531,6 +1533,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_handle_models() {
+        // Shares the models.dev test cache file with the snapshot tests.
+        let _snapshot_lock = crate::model::effective_catalog::lock_snapshot_for_test();
         let _ = crate::model::discovery::Discovery::cleanup_test();
         let parsed = ParsedCommand {
             name: "models".to_string(),
@@ -1786,6 +1790,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_handle_models_with_filter() {
+        // Shares the models.dev test cache file with the snapshot tests.
+        let _snapshot_lock = crate::model::effective_catalog::lock_snapshot_for_test();
         let _ = crate::model::discovery::Discovery::cleanup_test();
         let parsed = ParsedCommand {
             name: "models".to_string(),
@@ -1809,6 +1815,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_handle_models_cleanup() {
+        // Shares the models.dev test cache file with the snapshot tests.
+        let _snapshot_lock = crate::model::effective_catalog::lock_snapshot_for_test();
         let _ = crate::persistence::AuthDAO::cleanup_test();
         let _ = crate::model::discovery::Discovery::cleanup_test();
         let parsed = ParsedCommand {

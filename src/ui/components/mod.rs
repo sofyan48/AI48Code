@@ -10,4 +10,5 @@ pub mod git_changes;
 pub mod input;
 pub mod popup;
 pub mod status_bar;
+pub mod tree_listing;
 pub mod wave_spinner;

@@ -1854,7 +1854,15 @@ mod tests {
             .discover_custom_models_for_dialog()
             .await
             .is_empty());
-        let picker = discovery.fetch_models().await.unwrap();
+        // Runtime providers (Ollama) come from a process-wide cache that
+        // parallel tests fill; only the custom provider matters here.
+        let picker: Vec<_> = discovery
+            .fetch_models()
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|model| model.provider_id == "manual-gateway")
+            .collect();
         assert_eq!(picker.len(), 1);
         assert_eq!(picker[0].name, "Manual");
         server.await.unwrap();
@@ -2300,6 +2308,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_fetch_models() {
+        // Shares the models.dev test cache file with the snapshot tests.
+        let _snapshot_lock = crate::model::effective_catalog::lock_snapshot_for_test();
         let _ = Discovery::cleanup_test();
         let discovery = Discovery::new().unwrap();
 
@@ -2321,6 +2331,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_list_models() {
+        // Shares the models.dev test cache file with the snapshot tests.
+        let _snapshot_lock = crate::model::effective_catalog::lock_snapshot_for_test();
         let _ = Discovery::cleanup_test();
         let discovery = Discovery::new().unwrap();
 
