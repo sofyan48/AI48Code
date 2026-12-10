@@ -1,4 +1,4 @@
-//! `crabcode completion <shell>` — clap_complete scripts, grok-style install.
+//! `ai48code completion <shell>` — clap_complete scripts, grok-style install.
 
 use anyhow::{Context, Result};
 use clap::CommandFactory;
@@ -6,8 +6,8 @@ use clap_complete::{generate, shells::Shell};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const RC_BEGIN: &str = "# >>> crabcode installer >>>";
-const RC_END: &str = "# <<< crabcode installer <<<";
+const RC_BEGIN: &str = "# >>> ai48code installer >>>";
+const RC_END: &str = "# <<< ai48code installer <<<";
 
 pub fn default_shell() -> Shell {
     std::env::var("SHELL")
@@ -40,7 +40,7 @@ fn shell_from_path(shell: &str) -> Shell {
 pub fn generate_script(shell: Shell) -> Vec<u8> {
     let mut command = crate::Args::command();
     let mut output = Vec::new();
-    generate(shell, &mut command, "crabcode", &mut output);
+    generate(shell, &mut command, "ai48code", &mut output);
     if shell == Shell::Zsh {
         let raw = String::from_utf8(output).expect("clap_complete is UTF-8");
         fix_zsh_root_prompt_positional(&raw).into_bytes()
@@ -68,7 +68,7 @@ fn install_completion(shell: Shell) -> Result<()> {
     let mut script = generate_script(shell);
     let aliases = if shell == Shell::Zsh {
         let rc = std::fs::read_to_string(resolve_existing_path(&zshrc_path())).unwrap_or_default();
-        let aliases = crabcode_aliases_from_rc(&rc);
+        let aliases = ai48code_aliases_from_rc(&rc);
         script = with_zsh_compdef_names(&String::from_utf8(script).expect("UTF-8"), &aliases)
             .into_bytes();
         aliases
@@ -88,11 +88,11 @@ fn install_completion(shell: Shell) -> Result<()> {
 fn script_path(shell: Shell) -> Result<PathBuf> {
     let data = data_home();
     Ok(match shell {
-        Shell::Bash => data.join("bash-completion/completions/crabcode"),
-        Shell::Zsh => data.join("zsh/site-functions/_crabcode"),
-        Shell::Fish => fish_config_dir().join("completions/crabcode.fish"),
-        Shell::Elvish => config_home().join("elvish/lib/crabcode.elv"),
-        Shell::PowerShell => data.join("powershell/Completions/crabcode.ps1"),
+        Shell::Bash => data.join("bash-completion/completions/ai48code"),
+        Shell::Zsh => data.join("zsh/site-functions/_ai48code"),
+        Shell::Fish => fish_config_dir().join("completions/ai48code.fish"),
+        Shell::Elvish => config_home().join("elvish/lib/ai48code.elv"),
+        Shell::PowerShell => data.join("powershell/Completions/ai48code.ps1"),
         _ => anyhow::bail!("unsupported shell {shell}"),
     })
 }
@@ -154,15 +154,15 @@ fn zsh_installer_block(script: &Path, aliases: &[String]) -> String {
         || display_home_path(&data_home().join("zsh/site-functions")),
         display_home_path,
     );
-    let mut names = vec!["crabcode".to_string()];
+    let mut names = vec!["ai48code".to_string()];
     names.extend(aliases.iter().cloned());
     let names = names.join(" ");
     format!(
-        "{RC_BEGIN}\nfpath=({dir} $fpath)\n(( $+functions[compdef] )) && autoload -Uz _crabcode && compdef _crabcode {names}\n{RC_END}\n"
+        "{RC_BEGIN}\nfpath=({dir} $fpath)\n(( $+functions[compdef] )) && autoload -Uz _ai48code && compdef _ai48code {names}\n{RC_END}\n"
     )
 }
 
-fn crabcode_aliases_from_rc(rc: &str) -> Vec<String> {
+fn ai48code_aliases_from_rc(rc: &str) -> Vec<String> {
     let mut names = Vec::new();
     for line in rc.lines() {
         let line = line.trim();
@@ -177,7 +177,7 @@ fn crabcode_aliases_from_rc(rc: &str) -> Vec<String> {
         };
         let name = name.trim();
         if name.is_empty()
-            || name == "crabcode"
+            || name == "ai48code"
             || !name
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
@@ -190,7 +190,7 @@ fn crabcode_aliases_from_rc(rc: &str) -> Vec<String> {
             .split_whitespace()
             .next()
             .unwrap_or("");
-        if value == "crabcode" && !names.iter().any(|existing| existing == name) {
+        if value == "ai48code" && !names.iter().any(|existing| existing == name) {
             names.push(name.to_string());
         }
     }
@@ -201,15 +201,15 @@ fn with_zsh_compdef_names(script: &str, extra: &[String]) -> String {
     if extra.is_empty() {
         return script.to_string();
     }
-    let mut names = vec!["crabcode".to_string()];
+    let mut names = vec!["ai48code".to_string()];
     names.extend(extra.iter().cloned());
     let header = format!("#compdef {}", names.join(" "));
-    let sourced = format!("    compdef _crabcode {}", names.join(" "));
+    let sourced = format!("    compdef _ai48code {}", names.join(" "));
     let mut out = String::new();
     for (i, line) in script.lines().enumerate() {
         if i == 0 && line.starts_with("#compdef ") {
             out.push_str(&header);
-        } else if line.trim_start().starts_with("compdef _crabcode") {
+        } else if line.trim_start().starts_with("compdef _ai48code") {
             out.push_str(&sourced);
         } else {
             out.push_str(line);
@@ -269,16 +269,16 @@ fn strip_inline_usage_completion(rc: &str) -> String {
     let lines: Vec<&str> = rc.lines().collect();
     let start = lines.iter().position(|line| {
         let trimmed = line.trim_start();
-        trimmed == "#compdef crabcode"
-            || trimmed.starts_with("#compdef crabcode ")
-            || trimmed.starts_with("# @generated by usage-argv for `crabcode")
+        trimmed == "#compdef ai48code"
+            || trimmed.starts_with("#compdef ai48code ")
+            || trimmed.starts_with("# @generated by usage-argv for `ai48code")
     });
     let Some(start) = start else {
         return rc.to_string();
     };
     let Some(end) = lines.iter().skip(start).position(|line| {
         let trimmed = line.trim();
-        trimmed.starts_with("compdef _crabcode")
+        trimmed.starts_with("compdef _ai48code")
     }) else {
         return rc.to_string();
     };
@@ -295,7 +295,7 @@ fn strip_inline_usage_completion(rc: &str) -> String {
     out
 }
 
-/// clap_complete wraps `compdef _crabcode` in `if/else/fi`. The `compdef` line is
+/// clap_complete wraps `compdef _ai48code` in `if/else/fi`. The `compdef` line is
 /// the dump's end marker; skip the closing `fi` so `--install` does not leave a
 /// parse error in `.zshrc`.
 fn skip_dumped_compdef_tail(rest: &[&str]) -> usize {
@@ -329,8 +329,8 @@ fn fix_zsh_root_prompt_positional(script: &str) -> String {
             r#"words=($line[1] "${words[@]}")"#,
         ),
         (
-            r#"curcontext="${curcontext%:*:*}:crabcode-command-$line[2]:""#,
-            r#"curcontext="${curcontext%:*:*}:crabcode-command-$line[1]:""#,
+            r#"curcontext="${curcontext%:*:*}:ai48code-command-$line[2]:""#,
+            r#"curcontext="${curcontext%:*:*}:ai48code-command-$line[1]:""#,
         ),
         (r#"case $line[2] in"#, r#"case $line[1] in"#),
     ] {
@@ -417,7 +417,7 @@ fn write_atomic(path: &Path, contents: &[u8]) -> Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_extension("crabcode.tmp");
+    let tmp = path.with_extension("ai48code.tmp");
     std::fs::write(&tmp, contents)?;
     std::fs::rename(&tmp, path).or_else(|_| {
         std::fs::copy(&tmp, path)?;
@@ -434,7 +434,7 @@ mod tests {
     #[test]
     fn zsh_script_drops_prompt_slot() {
         let raw = String::from_utf8(generate_script(Shell::Zsh)).unwrap();
-        assert!(raw.starts_with("#compdef crabcode"));
+        assert!(raw.starts_with("#compdef ai48code"));
         assert!(
             !raw.contains("::prompt"),
             "prompt positional must not appear"
@@ -443,22 +443,22 @@ mod tests {
             !raw.contains("$line[2]"),
             "root dispatch must be on $line[1]"
         );
-        assert!(raw.contains("_crabcode_commands") || raw.contains("crabcode-command-$line[1]"));
+        assert!(raw.contains("_ai48code_commands") || raw.contains("ai48code-command-$line[1]"));
     }
 
     #[test]
     fn zsh_hook_appends_after_grok_and_is_idempotent() {
-        let script = home_dir().join(".local/share/zsh/site-functions/_crabcode");
+        let script = home_dir().join(".local/share/zsh/site-functions/_ai48code");
         let dir = display_home_path(script.parent().unwrap());
-        let rc = "alias cc=crabcode\n# >>> grok installer >>>\nfpath=(~/.grok/completions/zsh $fpath)\nautoload -Uz compinit && compinit -C\n# <<< grok installer <<<\n";
-        let aliases = crabcode_aliases_from_rc(rc);
+        let rc = "alias cc=ai48code\n# >>> grok installer >>>\nfpath=(~/.grok/completions/zsh $fpath)\nautoload -Uz compinit && compinit -C\n# <<< grok installer <<<\n";
+        let aliases = ai48code_aliases_from_rc(rc);
         let once = upsert_marked_block(rc, &zsh_installer_block(&script, &aliases));
         let grok_end = once.find("# <<< grok installer <<<").unwrap();
         let crab = once.find(RC_BEGIN).unwrap();
         assert!(crab > grok_end, "append after grok; do not nest");
         assert!(once.contains(&format!("fpath=({dir} $fpath)")));
-        assert!(once.contains("autoload -Uz _crabcode"));
-        assert!(once.contains("compdef _crabcode crabcode cc"));
+        assert!(once.contains("autoload -Uz _ai48code"));
+        assert!(once.contains("compdef _ai48code ai48code cc"));
         assert!(!once.contains("source "));
         assert_eq!(
             once,
@@ -469,16 +469,16 @@ mod tests {
 
     fn old_inline_dump() -> String {
         concat!(
-            "#compdef crabcode\n",
+            "#compdef ai48code\n",
             "\n",
-            "_crabcode() {\n",
+            "_ai48code() {\n",
             "    echo dummy\n",
             "}\n",
             "\n",
-            "if [ \"$funcstack[1]\" = \"_crabcode\" ]; then\n",
-            "    _crabcode \"$@\"\n",
+            "if [ \"$funcstack[1]\" = \"_ai48code\" ]; then\n",
+            "    _ai48code \"$@\"\n",
             "else\n",
-            "    compdef _crabcode crabcode\n",
+            "    compdef _ai48code ai48code\n",
             "fi\n",
         )
         .to_string()
@@ -493,9 +493,9 @@ mod tests {
         let stripped = strip_inline_usage_completion(&rc);
         assert!(stripped.contains("export KEEP_BEFORE=1"));
         assert!(stripped.contains("export KEEP_AFTER=1"));
-        assert!(!stripped.contains("#compdef crabcode"));
-        assert!(!stripped.contains("compdef _crabcode"));
-        assert!(!stripped.contains("_crabcode()"));
+        assert!(!stripped.contains("#compdef ai48code"));
+        assert!(!stripped.contains("compdef _ai48code"));
+        assert!(!stripped.contains("_ai48code()"));
         assert_no_stray_fi(&stripped);
         assert_zsh_parses(&stripped);
     }
@@ -504,39 +504,39 @@ mod tests {
     fn strip_inline_usage_completion_removes_usage_argv_header() {
         let rc = concat!(
             "export KEEP=1\n",
-            "# @generated by usage-argv for `crabcode`.\n",
-            "_crabcode() { : }\n",
-            "compdef _crabcode crabcode\n",
+            "# @generated by usage-argv for `ai48code`.\n",
+            "_ai48code() { : }\n",
+            "compdef _ai48code ai48code\n",
             "export AFTER=1\n",
         );
         let stripped = strip_inline_usage_completion(rc);
         assert!(stripped.contains("export KEEP=1"));
         assert!(stripped.contains("export AFTER=1"));
         assert!(!stripped.contains("usage-argv"));
-        assert!(!stripped.contains("compdef _crabcode"));
+        assert!(!stripped.contains("compdef _ai48code"));
     }
 
     #[test]
     fn strip_inline_usage_completion_is_noop_without_end_marker() {
-        let rc = "export FOO=1\n#compdef crabcode\nexport BAR=2\ncompdef _git git\n";
+        let rc = "export FOO=1\n#compdef ai48code\nexport BAR=2\ncompdef _git git\n";
         assert_eq!(strip_inline_usage_completion(rc), rc);
     }
 
     #[test]
     fn strip_inline_usage_completion_does_not_match_installer_hook() {
         let rc = concat!(
-            "alias cc=crabcode\n",
-            "# >>> crabcode installer >>>\n",
+            "alias cc=ai48code\n",
+            "# >>> ai48code installer >>>\n",
             "fpath=(~/.local/share/zsh/site-functions $fpath)\n",
-            "(( $+functions[compdef] )) && autoload -Uz _crabcode && compdef _crabcode crabcode cc\n",
-            "# <<< crabcode installer <<<\n",
+            "(( $+functions[compdef] )) && autoload -Uz _ai48code && compdef _ai48code ai48code cc\n",
+            "# <<< ai48code installer <<<\n",
         );
         assert_eq!(strip_inline_usage_completion(rc), rc);
     }
 
     #[test]
     fn upsert_strips_old_dump_then_appends_after_grok() {
-        let script = home_dir().join(".local/share/zsh/site-functions/_crabcode");
+        let script = home_dir().join(".local/share/zsh/site-functions/_ai48code");
         let rc = format!(
             "export PATH=/usr/bin\n{}# >>> grok installer >>>\ncompinit\n# <<< grok installer <<<\n",
             old_inline_dump()
@@ -544,7 +544,7 @@ mod tests {
         let once = upsert_marked_block(&rc, &zsh_installer_block(&script, &[]));
         assert!(once.contains("export PATH=/usr/bin"));
         assert!(once.contains("# >>> grok installer >>>"));
-        assert!(!once.contains("#compdef crabcode"));
+        assert!(!once.contains("#compdef ai48code"));
         assert_no_stray_fi(&once);
         assert_zsh_parses(&once);
         let grok_end = once.find("# <<< grok installer <<<").unwrap();
@@ -555,27 +555,27 @@ mod tests {
     fn strip_real_clap_zsh_dump_leaves_parseable_rc() {
         let dump = String::from_utf8(generate_script(Shell::Zsh)).unwrap();
         assert!(
-            dump.contains("compdef _crabcode crabcode"),
+            dump.contains("compdef _ai48code ai48code"),
             "expected clap dump end marker"
         );
         assert!(
             dump.trim_end().ends_with("fi"),
             "clap zsh dump must still close with fi so the stripper has something to eat"
         );
-        let rc = format!("export KEEP_BEFORE=1\nalias cc=crabcode\n{dump}\nexport KEEP_AFTER=1\n");
+        let rc = format!("export KEEP_BEFORE=1\nalias cc=ai48code\n{dump}\nexport KEEP_AFTER=1\n");
         let stripped = strip_inline_usage_completion(&rc);
         assert!(stripped.contains("export KEEP_BEFORE=1"));
         assert!(stripped.contains("export KEEP_AFTER=1"));
-        assert!(stripped.contains("alias cc=crabcode"));
-        assert!(!stripped.contains("#compdef crabcode"));
-        assert!(!stripped.contains("compdef _crabcode"));
+        assert!(stripped.contains("alias cc=ai48code"));
+        assert!(!stripped.contains("#compdef ai48code"));
+        assert!(!stripped.contains("compdef _ai48code"));
         assert_no_stray_fi(&stripped);
         assert_zsh_parses(&stripped);
 
-        let script = home_dir().join(".local/share/zsh/site-functions/_crabcode");
-        let aliases = crabcode_aliases_from_rc(&stripped);
+        let script = home_dir().join(".local/share/zsh/site-functions/_ai48code");
+        let aliases = ai48code_aliases_from_rc(&stripped);
         let once = upsert_marked_block(&rc, &zsh_installer_block(&script, &aliases));
-        assert!(once.contains("compdef _crabcode crabcode cc"));
+        assert!(once.contains("compdef _ai48code ai48code cc"));
         assert_no_stray_fi(&once);
         assert_zsh_parses(&once);
     }
@@ -598,7 +598,7 @@ mod tests {
             return;
         }
         let path = std::env::temp_dir().join(format!(
-            "crabcode-strip-zshn-{}-{}",
+            "ai48code-strip-zshn-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -616,13 +616,13 @@ mod tests {
 
     #[test]
     fn powershell_hook_dotsources_home() {
-        let script = home_dir().join(".local/share/powershell/Completions/crabcode.ps1");
+        let script = home_dir().join(".local/share/powershell/Completions/ai48code.ps1");
         let line = powershell_source_line(&script);
         assert!(
             line.starts_with(". \"$HOME/"),
             "pwsh does not expand ~: {line}"
         );
-        assert!(line.contains("powershell/Completions/crabcode.ps1"));
+        assert!(line.contains("powershell/Completions/ai48code.ps1"));
         let block = powershell_installer_block(&script);
         assert!(block.contains(RC_BEGIN));
         assert!(block.contains(&line));
@@ -672,9 +672,9 @@ mod tests {
             return;
         }
 
-        let dir = std::env::temp_dir().join(format!("crabcode-comp-smoke-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ai48code-comp-smoke-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("_crabcode");
+        let path = dir.join("_ai48code");
         std::fs::write(&path, generate_script(Shell::Zsh)).unwrap();
 
         let parse = std::process::Command::new("zsh")
@@ -689,7 +689,7 @@ mod tests {
                 "--no-rcs",
                 "-c",
                 &format!(
-                    "compdef() {{ : }}\nsource '{quoted}'\n_describe() {{ print -l -- \"${{commands[@]}}\" }}\n_crabcode_commands\n"
+                    "compdef() {{ : }}\nsource '{quoted}'\n_describe() {{ print -l -- \"${{commands[@]}}\" }}\n_ai48code_commands\n"
                 ),
             ])
             .output()
@@ -714,21 +714,21 @@ mod tests {
     #[test]
     fn scans_zshrc_aliases_without_hardcoding_cc() {
         let rc = concat!(
-            "alias cc=\"crabcode\"\n",
-            "alias crc='crabcode'\n",
-            "# alias nope=crabcode\n",
+            "alias cc=\"ai48code\"\n",
+            "alias crc='ai48code'\n",
+            "# alias nope=ai48code\n",
             "alias lg=lazygit\n",
             "alias gcc=gcc\n",
         );
         assert_eq!(
-            crabcode_aliases_from_rc(rc),
+            ai48code_aliases_from_rc(rc),
             vec!["cc".to_string(), "crc".to_string()]
         );
-        assert!(crabcode_aliases_from_rc("").is_empty());
+        assert!(ai48code_aliases_from_rc("").is_empty());
         let script = with_zsh_compdef_names(
-            "#compdef crabcode\n    compdef _crabcode crabcode\n",
-            &crabcode_aliases_from_rc(rc),
+            "#compdef ai48code\n    compdef _ai48code ai48code\n",
+            &ai48code_aliases_from_rc(rc),
         );
-        assert!(script.starts_with("#compdef crabcode cc crc\n"));
+        assert!(script.starts_with("#compdef ai48code cc crc\n"));
     }
 }

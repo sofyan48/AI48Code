@@ -75,7 +75,7 @@ impl FileAuto {
         let fallback_root = root.clone();
 
         if thread::Builder::new()
-            .name("crabcode-file-index".to_string())
+            .name("ai48code-file-index".to_string())
             .spawn(move || {
                 run_indexer(
                     root,

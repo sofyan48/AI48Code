@@ -275,7 +275,7 @@ pub fn is_ledger_job(id: &str) -> bool {
 /// Clean scopes:
 /// - default: current session (most recently updated session in this project)
 /// - `--all`: current project
-/// - `--global`: everything crabcode knows
+/// - `--global`: everything ai48code knows
 pub fn run_clean(
     all: bool,
     global: bool,

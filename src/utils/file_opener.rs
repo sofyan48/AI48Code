@@ -906,7 +906,7 @@ mod tests {
     fn failed_shell_commands_report_errors_asynchronously() {
         for command in [
             "exit 23 # {path}",
-            "crabcode_nonexistent_editor_9267 # {path}",
+            "ai48code_nonexistent_editor_9267 # {path}",
         ] {
             let (tx, rx) = std::sync::mpsc::channel();
             spawn_shell_script_with_error_handler(command, move |error| {

@@ -75,7 +75,7 @@ All notable changes to this project will be documented in this file.
 ### Bug Fixes
 
 - Reap detached children, refresh job state in background, and harden jobs overlay focus by @Blankeos
-- Improve Termux compatibility (#53) by @yan-ad in [#53](https://github.com/Blankeos/crabcode/pull/53)
+- Improve Termux compatibility (#53) by @yan-ad in [#53](https://github.com/sofyan48/AI48Code/pull/53)
 - Make warning toasts copyable by @Blankeos
 - Remove client-side OAuth model allowlist by @Blankeos
 - Suppress fake block cursor to keep single caret on complex emoji by @Blankeos
@@ -91,8 +91,8 @@ All notable changes to this project will be documented in this file.
 
 - Collapse text selection on plain arrow keys by @Blankeos
 - Apply edit keys to the input selection instead of dismissing it by @Blankeos
-- Add pull request checkout command (#50) by @yan-ad in [#50](https://github.com/Blankeos/crabcode/pull/50)
-- Lazy version check with clickable upgrade toast (#54) by @Blankeos in [#54](https://github.com/Blankeos/crabcode/pull/54)
+- Add pull request checkout command (#50) by @yan-ad in [#50](https://github.com/sofyan48/AI48Code/pull/50)
+- Lazy version check with clickable upgrade toast (#54) by @Blankeos in [#54](https://github.com/sofyan48/AI48Code/pull/54)
 - Add click and hover actions for pending message header by @Blankeos
 - Copy full error message by clicking error toasts by @Blankeos
 - Attach OpenCode session routing headers to LLM requests by @Blankeos
@@ -119,12 +119,12 @@ All notable changes to this project will be documented in this file.
 ### Bug Fixes
 
 - Keep tests from touching the production data dir by @Blankeos
-- Persist precomputed t/s so reloaded sessions match live rate (#47) by @Blankeos in [#47](https://github.com/Blankeos/crabcode/pull/47)
-- Opencode zen gateway compat for muse-spark via opencode-go sub (#46) by @Blankeos in [#46](https://github.com/Blankeos/crabcode/pull/46)
+- Persist precomputed t/s so reloaded sessions match live rate (#47) by @Blankeos in [#47](https://github.com/sofyan48/AI48Code/pull/47)
+- Opencode zen gateway compat for muse-spark via opencode-go sub (#46) by @Blankeos in [#46](https://github.com/sofyan48/AI48Code/pull/46)
 - Drop disabled server tools from requests and prune gating by @Blankeos
-- Resample empty provider responses like Grok Build to prevent premature session completion (#42) by @Blankeos in [#42](https://github.com/Blankeos/crabcode/pull/42)
+- Resample empty provider responses like Grok Build to prevent premature session completion (#42) by @Blankeos in [#42](https://github.com/sofyan48/AI48Code/pull/42)
 - Order of the new copy opt by @Blankeos
-- Kill process group when bash task aborts (#41) by @yan-ad in [#41](https://github.com/Blankeos/crabcode/pull/41)
+- Kill process group when bash task aborts (#41) by @yan-ad in [#41](https://github.com/sofyan48/AI48Code/pull/41)
 - Questions when it overflows by @Blankeos
 - Replay Responses encrypted reasoning across tool steps by @Blankeos
 - Xai grok-4.6 silently downgraded to 4.5 by @Blankeos
@@ -134,26 +134,26 @@ All notable changes to this project will be documented in this file.
 
 ### Chores
 
-- Refuse tagging unless on main (#38) by @Blankeos in [#38](https://github.com/Blankeos/crabcode/pull/38)
+- Refuse tagging unless on main (#38) by @Blankeos in [#38](https://github.com/sofyan48/AI48Code/pull/38)
 
 ### Features
 
-- Add /btw side question command (#48) by @Blankeos in [#48](https://github.com/Blankeos/crabcode/pull/48)
+- Add /btw side question command (#48) by @Blankeos in [#48](https://github.com/sofyan48/AI48Code/pull/48)
 - Add dimmed backdrop behind dialogs by @Blankeos
 - Dim reasoning effort shown as model default by @Blankeos
-- Persist billed compaction usage on summaries (#45) by @Blankeos in [#45](https://github.com/Blankeos/crabcode/pull/45)
-- Add stats command (#40) by @yan-ad in [#40](https://github.com/Blankeos/crabcode/pull/40)
+- Persist billed compaction usage on summaries (#45) by @Blankeos in [#45](https://github.com/sofyan48/AI48Code/pull/45)
+- Add stats command (#40) by @yan-ad in [#40](https://github.com/sofyan48/AI48Code/pull/40)
 - Surface real provider token usage instead of estimates by @Blankeos
-- Grok-style clap completions with tiny rc hook (#37) by @Blankeos in [#37](https://github.com/Blankeos/crabcode/pull/37)
+- Grok-style clap completions with tiny rc hook (#37) by @Blankeos in [#37](https://github.com/sofyan48/AI48Code/pull/37)
 - Add provider/model id copy action and allow /copy outside chat by @Blankeos
-- Add thinking effort, mcp status, and tab agent hints (#39) by @yan-ad in [#39](https://github.com/Blankeos/crabcode/pull/39)
+- Add thinking effort, mcp status, and tab agent hints (#39) by @yan-ad in [#39](https://github.com/sofyan48/AI48Code/pull/39)
 - Mcp works more like opencode by @Blankeos
 - Add editor.open config for clicked file paths by @Blankeos
 - Matching doomloop and pruning as grok (BEST FIX) by @Blankeos
 - Add compaction hint headers for Grok 4.5/4.6 models by @Blankeos
 - Monid and tinyfish added as websearch alternatives by @Blankeos
-- Better bash for background execution and interactive (#35) by @Blankeos in [#35](https://github.com/Blankeos/crabcode/pull/35)
-- Add provider-native hosted search tools and local search providers (#33) by @Blankeos in [#33](https://github.com/Blankeos/crabcode/pull/33)
+- Better bash for background execution and interactive (#35) by @Blankeos in [#35](https://github.com/sofyan48/AI48Code/pull/35)
+- Add provider-native hosted search tools and local search providers (#33) by @Blankeos in [#33](https://github.com/sofyan48/AI48Code/pull/33)
 - Add submenu support to which-key and scroll-to-top/bottom shortcuts by @Blankeos
 
 ### Refactor
@@ -168,7 +168,7 @@ All notable changes to this project will be documented in this file.
 
 ### Bug Fixes
 
-- Stop home-screen animation loop after 3s of inactivity (#31) by @Blankeos in [#31](https://github.com/Blankeos/crabcode/pull/31)
+- Stop home-screen animation loop after 3s of inactivity (#31) by @Blankeos in [#31](https://github.com/sofyan48/AI48Code/pull/31)
 - Compacting should be streaming not waiting by @Blankeos
 - Up tls 1.2 for exa mcp to tls 1.3 by @Blankeos
 - Resolve stick-to-bottom MAX before sticky user math by @Blankeos
@@ -183,13 +183,13 @@ All notable changes to this project will be documented in this file.
 - Pin custom answer row and add vertical scroll for overflowing question options by @Blankeos
 - Allow chat interaction during permission/question dialogs by @Blankeos
 - Margin bottom of headings in streamdown by @Blankeos
-- Switch completion TPS calculation to OpenCode-style generation samples + live still (#26) by @Blankeos in [#26](https://github.com/Blankeos/crabcode/pull/26)
+- Switch completion TPS calculation to OpenCode-style generation samples + live still (#26) by @Blankeos in [#26](https://github.com/sofyan48/AI48Code/pull/26)
 - Warm MCP connections in background with shared manager pool by @Blankeos
 - Preserve state on mouse move after wheel scroll by @Blankeos
 - Clean up background process groups by @yan-ad
-- Inherit external directory permissions recursively (#22) by @yan-ad in [#22](https://github.com/Blankeos/crabcode/pull/22)
+- Inherit external directory permissions recursively (#22) by @yan-ad in [#22](https://github.com/sofyan48/AI48Code/pull/22)
 - Clamp popup overlay to available space above anchor by @Blankeos
-- Silence unavailable audio backends (#21) by @yan-ad in [#21](https://github.com/Blankeos/crabcode/pull/21)
+- Silence unavailable audio backends (#21) by @yan-ad in [#21](https://github.com/sofyan48/AI48Code/pull/21)
 - Deepseek v4 flash has max for crof, but not in models.dev by @Blankeos
 - Allow ctrl-t and ctrl-x while slash suggestions are open by @Blankeos
 - Improve manual compacting and marker visibility by @Blankeos
@@ -199,11 +199,11 @@ All notable changes to this project will be documented in this file.
 ### Features
 
 - Added a command for the compact-mode toggle by @Blankeos
-- Rank slash commands by most-recently-used (#29) by @Blankeos in [#29](https://github.com/Blankeos/crabcode/pull/29)
+- Rank slash commands by most-recently-used (#29) by @Blankeos in [#29](https://github.com/sofyan48/AI48Code/pull/29)
 - Parse Exa hosted MCP text blocks into formatted results by @Blankeos
 - Added working firecrawl mcp no auth by @Blankeos
 - Add `--agent` flag to override active agent at startup feat(cli): add `--agent` flag to override active agent at startup by @Blankeos
-- Add compact-mode with sticky header and sticky user messages (#20) by @Blankeos in [#20](https://github.com/Blankeos/crabcode/pull/20)
+- Add compact-mode with sticky header and sticky user messages (#20) by @Blankeos in [#20](https://github.com/sofyan48/AI48Code/pull/20)
 - Persist compact mode and simplify sticky overlay rendering by @Blankeos
 - Add configurable, persisted compact-mode preference by @Blankeos
 - Make icon smaller by @Blankeos
@@ -230,7 +230,7 @@ All notable changes to this project will be documented in this file.
 - Treat `@ai-sdk/gateway` as OpenAI-compatible provider by @Blankeos
 - Group adjacent tool calls and outputs in API payload by @Blankeos
 - Bad merge left uplicate enabled_providers/disabled_providers by @Blankeos
-- Correct multibyte character handling in get_selected_text() (#14) by @visitorise in [#14](https://github.com/Blankeos/crabcode/pull/14)
+- Correct multibyte character handling in get_selected_text() (#14) by @visitorise in [#14](https://github.com/sofyan48/AI48Code/pull/14)
 - Sanitize wrapped lines and honor hard line breaks by @Blankeos
 - Add OpenAI Responses Lite contract for codex models by @Blankeos
 - For kimi-k3 & possibly anthropic models, require explicit non-final stop to request phase-less follow-up by @Blankeos
@@ -245,18 +245,18 @@ All notable changes to this project will be documented in this file.
 
 ### Features
 
-- Add xAI Build affinity and smarter prompt-cache compaction (#18) by @Blankeos in [#18](https://github.com/Blankeos/crabcode/pull/18)
+- Add xAI Build affinity and smarter prompt-cache compaction (#18) by @Blankeos in [#18](https://github.com/sofyan48/AI48Code/pull/18)
 - Add message marker rail and stable scroll navigation by @Blankeos
 - Add soft compaction with queued/cancellable /compact flow by @Blankeos
 - Highlight configured agent mentions in chat input by @Blankeos
-- Report session activity to herdr agent panel (#17) by @Blankeos in [#17](https://github.com/Blankeos/crabcode/pull/17)
+- Report session activity to herdr agent panel (#17) by @Blankeos in [#17](https://github.com/sofyan48/AI48Code/pull/17)
 - Add prompt-caching diagnostics for provider streams + docs by @Blankeos
 - Add Anthropic prompt caching for gateway and direct requests by @Blankeos
-- Apply top-level runtime settings (#12) by @yan-ad in [#12](https://github.com/Blankeos/crabcode/pull/12)
-- Add editor protocol server (#8) by @yan-ad in [#8](https://github.com/Blankeos/crabcode/pull/8)
+- Apply top-level runtime settings (#12) by @yan-ad in [#12](https://github.com/sofyan48/AI48Code/pull/12)
+- Add editor protocol server (#8) by @yan-ad in [#8](https://github.com/sofyan48/AI48Code/pull/8)
 - Add continuation guidance for interrupted turns by @Blankeos
-- Add shell completion command (#9) by @yan-ad in [#9](https://github.com/Blankeos/crabcode/pull/9)
-- Add upgrade command (#7) by @yan-ad in [#7](https://github.com/Blankeos/crabcode/pull/7)
+- Add shell completion command (#9) by @yan-ad in [#9](https://github.com/sofyan48/AI48Code/pull/9)
+- Add upgrade command (#7) by @yan-ad in [#7](https://github.com/sofyan48/AI48Code/pull/7)
 
 ## [0.0.9] - 2026-07-28
 
@@ -276,14 +276,14 @@ All notable changes to this project will be documented in this file.
 - Remove teh add+0 and del-0 when working tree is clean by @Blankeos
 - Make file diffs collapsible and default to all-view by @Blankeos
 - Add interactive git diff viewer with untracked file support by @Blankeos
-- Add custom provider configuration support and mcp error screen broken fix (#5) by @visitorise in [#5](https://github.com/Blankeos/crabcode/pull/5)
+- Add custom provider configuration support and mcp error screen broken fix (#5) by @visitorise in [#5](https://github.com/sofyan48/AI48Code/pull/5)
 - Refining the remote ui by @Blankeos
 - Add xAI Grok Build OAuth transport overrides and retry policy by @Blankeos
 
 
 ### New Contributors
 
-- @visitorise made their first contribution in [#5](https://github.com/Blankeos/crabcode/pull/5)
+- @visitorise made their first contribution in [#5](https://github.com/sofyan48/AI48Code/pull/5)
 ## [0.0.8] - 2026-07-23
 
 ### Bug Fixes
@@ -815,4 +815,3 @@ All notable changes to this project will be documented in this file.
 ### New Contributors
 
 - @Blankeos made their first contribution
-

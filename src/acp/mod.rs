@@ -1,7 +1,7 @@
 //! Agent Client Protocol support.
 //!
 //! ACP uses JSON-RPC over standard input/output. This module intentionally
-//! avoids constructing the Ratatui application so editors can launch Crabcode
+//! avoids constructing the Ratatui application so editors can launch AI48Code
 //! as a normal subprocess.
 
 mod login;

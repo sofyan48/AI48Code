@@ -26,7 +26,7 @@ pub async fn run(cwd: Option<PathBuf>) -> Result<()> {
     // protocol bytes are written by the SDK; diagnostics must never use stdout.
     crate::config::ConfigLoader::load_for(&workspace).with_context(|| {
         format!(
-            "failed to load Crabcode configuration for ACP workspace {}",
+            "failed to load AI48Code configuration for ACP workspace {}",
             workspace.display()
         )
     })?;
@@ -36,13 +36,13 @@ pub async fn run(cwd: Option<PathBuf>) -> Result<()> {
 
     Agent
         .builder()
-        .name("crabcode-acp")
+        .name("ai48code-acp")
         .on_receive_request(
             async move |request: InitializeRequest, responder, _connection| {
                 initialize_service.set_client_capabilities(request.client_capabilities.clone());
                 let response = InitializeResponse::new(request.protocol_version)
                     .agent_capabilities(capabilities())
-                    .agent_info(Implementation::new("crabcode", env!("CARGO_PKG_VERSION")))
+                    .agent_info(Implementation::new("ai48code", env!("CARGO_PKG_VERSION")))
                     .auth_methods(auth_methods(&request.client_capabilities));
                 responder.respond(response)
             },
@@ -348,8 +348,8 @@ fn auth_methods(client: &ClientCapabilities) -> Vec<AuthMethod> {
     let args = vec!["acp".to_owned(), "--login".to_owned()];
     if client.auth.terminal {
         return vec![AuthMethod::Terminal(
-            AuthMethodTerminal::new("crabcode-login", "Connect a provider")
-                .description("Connect with OAuth or an API key, then reconnect Crabcode")
+            AuthMethodTerminal::new("ai48code-login", "Connect a provider")
+                .description("Connect with OAuth or an API key, then reconnect AI48Code")
                 .args(vec!["--login".to_owned()]),
         )];
     }
@@ -362,8 +362,8 @@ fn auth_methods(client: &ClientCapabilities) -> Vec<AuthMethod> {
         let mut meta = serde_json::Map::new();
         meta.insert("terminal-auth".into(), serde_json::json!({"args": args}));
         return vec![AuthMethod::Agent(
-            AuthMethodAgent::new("crabcode-login", "Connect a provider")
-                .description("Run crabcode acp --login in a terminal, then reconnect")
+            AuthMethodAgent::new("ai48code-login", "Connect a provider")
+                .description("Run ai48code acp --login in a terminal, then reconnect")
                 .meta(meta),
         )];
     }
@@ -386,7 +386,7 @@ mod auth_tests {
         let value = methods(serde_json::json!({"auth": {"terminal": true}}));
         assert_eq!(value[0]["type"], "terminal");
         assert_eq!(value[0]["args"], serde_json::json!(["--login"]));
-        assert_eq!(value[0]["id"], "crabcode-login");
+        assert_eq!(value[0]["id"], "ai48code-login");
         assert!(value[0].get("command").is_none());
         assert!(value[0].get("env").is_none());
     }

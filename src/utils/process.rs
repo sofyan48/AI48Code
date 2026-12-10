@@ -31,7 +31,7 @@ mod tests {
     use std::time::{Duration, Instant};
     use tokio_util::sync::CancellationToken;
 
-    const PROBE_ENV: &str = "CRABCODE_TEST_JOB_TTY_PROBE";
+    const PROBE_ENV: &str = "AI48CODE_TEST_JOB_TTY_PROBE";
     const PROBE_TEST: &str = "utils::process::tests::non_interactive_job_pty_probe";
     const PROBE_COMMAND: &str = "if (exec 3<>/dev/tty) 2>/dev/null; then printf 'tty-attached'; else printf 'tty-detached'; fi";
 
@@ -45,11 +45,11 @@ mod tests {
         let mut command = CommandBuilder::new("sh");
         command.args([
             "-c",
-            "exec \"$CRABCODE_TEST_BINARY\" --exact \"$CRABCODE_TEST_NAME\" --nocapture --test-threads=1 >\"$CRABCODE_TEST_LOG\" 2>&1",
+            "exec \"$AI48CODE_TEST_BINARY\" --exact \"$AI48CODE_TEST_NAME\" --nocapture --test-threads=1 >\"$AI48CODE_TEST_LOG\" 2>&1",
         ]);
-        command.env("CRABCODE_TEST_BINARY", std::env::current_exe().unwrap());
-        command.env("CRABCODE_TEST_NAME", PROBE_TEST);
-        command.env("CRABCODE_TEST_LOG", &log);
+        command.env("AI48CODE_TEST_BINARY", std::env::current_exe().unwrap());
+        command.env("AI48CODE_TEST_NAME", PROBE_TEST);
+        command.env("AI48CODE_TEST_LOG", &log);
         command.env(PROBE_ENV, "1");
         let mut child = pair.slave.spawn_command(command).unwrap();
         drop(pair.slave);

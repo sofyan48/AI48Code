@@ -17,7 +17,7 @@ const DEFAULT_TIMEOUT_SECS: u64 = 30;
 const MAX_TIMEOUT_SECS: u64 = 120;
 const BROWSER_USER_AGENT: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
-const HONEST_USER_AGENT: &str = "crabcode/0.1";
+const HONEST_USER_AGENT: &str = "ai48code/0.1";
 
 impl WebfetchTool {
     pub fn new() -> Self {

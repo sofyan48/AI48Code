@@ -54,8 +54,8 @@ import { basename, errorToastMessage, fallbackCopyText, handleChoiceMenuKeyDown,
 import { buildThreadItems, sessionTranscript } from "./thread-model"
 import { resetMobileViewportScroll, useEnterSubmitsPrompt, useMobileKeyboardLayout } from "./mobile-utils"
 
-const TOKEN_KEY = "crabcode.remote.token"
-const OPEN_PROJECTS_KEY = "crabcode.remote.openProjects"
+const TOKEN_KEY = "ai48code.remote.token"
+const OPEN_PROJECTS_KEY = "ai48code.remote.openProjects"
 
 export default function RemoteClient() {
   const [token, setToken] = createSignal(localStorage.getItem(TOKEN_KEY) || "")

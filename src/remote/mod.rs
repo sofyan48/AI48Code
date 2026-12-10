@@ -750,7 +750,7 @@ fn remote_client() -> Result<reqwest::Client> {
 
 async fn run_remote_tui(client: reqwest::Client, host: ConnectedHost) -> Result<()> {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
-        bail!("interactive attach requires a terminal; use crabcode -p --attach for non-interactive prompts");
+        bail!("interactive attach requires a terminal; use ai48code -p --attach for non-interactive prompts");
     }
 
     let _terminal_guard = TerminalModeGuard::enter()?;
@@ -1868,7 +1868,7 @@ fn remote_prompt_image_path(image: &PromptImageRequest) -> Result<PathBuf> {
     let extension = image_format_extension(format)
         .ok_or_else(|| anyhow!("unsupported image type: {}", media_type))?;
     let mut temp = tempfile::Builder::new()
-        .prefix("crabcode-browser-")
+        .prefix("ai48code-browser-")
         .suffix(extension)
         .tempfile()
         .context("failed to create image attachment file")?;
@@ -3684,13 +3684,13 @@ fn print_host_ready(app: &App, local_addr: SocketAddr, host_state: &HostState) {
     let url = &host_state.browser_url;
     let network_ip = local_network_ip();
     let qr_url = scan_url_for_addr(local_addr, network_ip);
-    println!("crabcode host ready");
+    println!("ai48code host ready");
     println!();
     println!("Workspace: {}", app.cwd);
     println!("Browser:   {url}");
     print_phone_access_hint(local_addr, network_ip);
-    println!("Attach:    crabcode attach {url}");
-    println!("Prompt:    crabcode -p --attach {url} \"...\"");
+    println!("Attach:    ai48code attach {url}");
+    println!("Prompt:    ai48code -p --attach {url} \"...\"");
     if let Some(pair_code) = host_state.pair_code.as_deref() {
         println!(
             "Pair:      {}  expires in {} minutes",
@@ -3716,7 +3716,7 @@ fn print_host_ready(app: &App, local_addr: SocketAddr, host_state: &HostState) {
             },
             None => {
                 println!(
-                    "QR:        run crabcode serve --bind 0.0.0.0:{}",
+                    "QR:        run ai48code serve --bind 0.0.0.0:{}",
                     local_addr.port()
                 );
             }
@@ -3795,7 +3795,7 @@ fn print_phone_access_hint(local_addr: SocketAddr, network_ip: Option<IpAddr>) {
     let port = local_addr.port();
 
     if ip.is_loopback() {
-        println!("Phone:     run crabcode serve --bind 0.0.0.0:{port}");
+        println!("Phone:     run ai48code serve --bind 0.0.0.0:{port}");
     } else if ip.is_unspecified() {
         if let Some(network_ip) = network_ip {
             println!("Phone:     {}", http_url_for_ip(network_ip, port));
@@ -3868,7 +3868,7 @@ fn local_client_name() -> String {
     std::env::var("HOSTNAME")
         .ok()
         .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "crabcode-cli".to_string())
+        .unwrap_or_else(|| "ai48code-cli".to_string())
 }
 
 fn is_disconnect_error(err: &anyhow::Error) -> bool {
@@ -3998,7 +3998,7 @@ mod tests {
     fn omitted_pair_code_disables_auth() {
         let host = HostState::new(
             "http://127.0.0.1:8421".to_string(),
-            "crabcode".to_string(),
+            "ai48code".to_string(),
             None,
         )
         .unwrap();
@@ -4012,7 +4012,7 @@ mod tests {
     fn random_pair_code_enables_auth() {
         let host = HostState::new(
             "http://127.0.0.1:8421".to_string(),
-            "crabcode".to_string(),
+            "ai48code".to_string(),
             Some("random".to_string()),
         )
         .unwrap();
@@ -4045,7 +4045,7 @@ mod tests {
         app.agent_registry = crate::agent::definition::AgentRegistry::with_definitions(None, defs);
         let host = HostState::new(
             "http://127.0.0.1:8421".to_string(),
-            "crabcode".to_string(),
+            "ai48code".to_string(),
             None,
         )
         .unwrap();

@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn read_directory_includes_hidden_and_directory_markers() {
-        let dir = unique_temp_dir("crabcode_read_tool_test");
+        let dir = unique_temp_dir("ai48code_read_tool_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
 
         let env_path = dir.join(".env");
@@ -256,7 +256,7 @@ mod tests {
 
     #[test]
     fn read_blank_path_uses_workspace_directory() {
-        let dir = unique_temp_dir("crabcode_read_tool_blank_path_test");
+        let dir = unique_temp_dir("ai48code_read_tool_blank_path_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
         std::fs::write(dir.join("workspace.txt"), "x").expect("test file should be written");
         let (_abort_tx, abort_rx) = tokio::sync::watch::channel(false);

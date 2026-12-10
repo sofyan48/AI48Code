@@ -10,10 +10,10 @@ import tempfile
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('binary', help='Path to a built crabcode executable')
+    parser.add_argument('binary', help='Path to a built ai48code executable')
     args = parser.parse_args()
     binary = os.path.abspath(args.binary)
-    with tempfile.TemporaryDirectory(prefix='crabcode-registry-') as home:
+    with tempfile.TemporaryDirectory(prefix='ai48code-registry-') as home:
         env = {key: value for key, value in os.environ.items() if key in ('PATH', 'SystemRoot', 'TMPDIR', 'TEMP', 'TMP')}
         env.update(HOME=home, XDG_CONFIG_HOME=home, XDG_STATE_HOME=home)
         proc = subprocess.Popen([binary, 'acp', '--cwd', home], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)

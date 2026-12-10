@@ -1,4 +1,5 @@
 pub mod configuration;
+pub mod custom_provider;
 pub mod runtime;
 
 pub use configuration::{

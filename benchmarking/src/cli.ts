@@ -79,7 +79,7 @@ export function printHelp(tasks: BenchmarkTask[]) {
 
 Options:
   --model provider/model             Force one model for every task (overrides per-task defaults).
-  --agents crabcode,opencode,codex,grok-build   Agents to run.
+  --agents ai48code,opencode,codex,grok-build   Agents to run.
   --tasks id-a,id-b                  Task IDs to run.
   --tags typescript,hidden-tests     Run tasks containing every listed tag.
   --difficulty hard                  Run tasks by difficulty: smoke, medium, hard.
@@ -111,19 +111,19 @@ Environment overrides:
   BENCH_MODEL, BENCH_AGENTS, BENCH_TASKS, BENCH_TAGS, BENCH_DIFFICULTY,
   BENCH_RUNS, BENCH_TIMEOUT_MS, BENCH_INPUT_USD_PER_MTOK,
   BENCH_OUTPUT_USD_PER_MTOK, BENCH_DIR, BENCH_REPORT_DIR,
-  BENCH_CRABCODE_REASONING
+  BENCH_AI48CODE_REASONING
 
 Stop behavior:
   Ctrl+C stops the active agent process tree and removes temporary workspaces unless --keep is set.
 
 Command overrides:
-  BENCH_CRABCODE_CMD='crabcode -p -m {model} --reasoning-effort medium --no-session-persistence --dangerously-skip-permissions {prompt}'
+  BENCH_AI48CODE_CMD='ai48code -p -m {model} --reasoning-effort medium --no-session-persistence --dangerously-skip-permissions {prompt}'
   BENCH_OPENCODE_CMD='opencode run --dangerously-skip-permissions -m {model} {prompt}'
   BENCH_CODEX_CMD='codex exec --ephemeral --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox -m {model} {prompt}'
   BENCH_GROK_BUILD_CMD='grok --always-approve -m {model} -p {prompt}'
 
 Binary overrides:
-  BENCH_CRABCODE_BIN, BENCH_GROK_BUILD_BIN
+  BENCH_AI48CODE_BIN, BENCH_GROK_BUILD_BIN
 
 Template tokens: {prompt}, {model}, {repo}
 Note: {model} is agent-aware — codex strips openai/; grok-build strips a provider/ prefix.

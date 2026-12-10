@@ -5,7 +5,7 @@ import { IMAGE_FILE_TYPES, MAX_PROMPT_HISTORY, MENTION_ACCENTS } from "./page-co
 import type { CompletionTrigger, ComposerAttachment, ImagePlaceholderRange, ImagePreviewTarget, PromptTextPart } from "./page-types"
 import { basename, cuid } from "./shared-utils"
 
-const PROMPT_HISTORY_KEY = "crabcode.remote.promptHistory"
+const PROMPT_HISTORY_KEY = "ai48code.remote.promptHistory"
 
 export function loadPromptHistory() {
   try {

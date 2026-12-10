@@ -3,17 +3,17 @@ members = ["."]
 resolver = "2"
 
 [package]
-name = "crabcode"
+name = "ai48code"
 version = "0.0.14"
 edition = "2021"
 description = "Rust AI CLI Coding Agent with a beautiful terminal UI"
 license = "MIT"
-repository = "https://github.com/blankeos/crabcode"
-homepage = "https://github.com/blankeos/crabcode"
+repository = "https://github.com/sofyan48/AI48Code"
+homepage = "https://github.com/sofyan48/AI48Code"
 readme = "README.md"
 keywords = ["ai", "cli", "coding", "agent", "tui"]
 categories = ["command-line-utilities", "development-tools", "api-bindings"]
-authors = ["Carlo Taleon"]
+authors = ["Carlo Taleon", "sofyan48"]
 include = [
     "/Cargo.toml",
     "/Cargo.lock",
@@ -23,9 +23,8 @@ include = [
     "/src/**/*.jsonc",
     "/README.md",
     "/LICENSE",
-    "/crabcode-logo.txt",
+    "/ai48code-logo.txt",
     "/favicon.png",
-    "/mascot.txt",
     "/sounds/complete.mp3",
     "/sounds/error.mp3",
     "/sounds/subagent_complete.mp3",

@@ -638,9 +638,17 @@ impl ToolPermissions {
         action: PermissionAction,
         path: Option<&Path>,
     ) -> Option<PermissionReasonKind> {
-        if action == PermissionAction::Read {
+        // Reading, writing, and editing secrets all need explicit approval. Grep
+        // only qualifies when aimed straight at a file (directory searches skip
+        // sensitive files instead); list/glob expose names, never contents.
+        let guards_sensitive = match action {
+            PermissionAction::Read | PermissionAction::Write | PermissionAction::Edit => true,
+            PermissionAction::Grep => path.is_some_and(Path::is_file),
+            _ => false,
+        };
+        if guards_sensitive {
             if let Some(path) = path {
-                if is_sensitive_path(path) {
+                if is_sensitive_target(path) {
                     return Some(PermissionReasonKind::SensitivePath);
                 }
             }
@@ -1191,22 +1199,86 @@ pub fn is_outside_workdir(path: &Path, workdir: &Path) -> bool {
     !target.starts_with(base)
 }
 
+/// Env-file suffixes that conventionally hold placeholders, not real secrets.
+const ENV_TEMPLATE_SUFFIXES: &[&str] = &["example", "sample", "template", "dist", "defaults"];
+
+const SENSITIVE_FILE_NAMES: &[&str] = &[
+    ".env",
+    ".envrc",
+    "auth.json",
+    "mcp-auth.json",
+    // SSH private keys (public halves end in `.pub` and stay readable).
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    // Package registry / network / database credential files.
+    ".npmrc",
+    ".pypirc",
+    ".netrc",
+    "_netrc",
+    ".pgpass",
+    ".git-credentials",
+    ".htpasswd",
+    // Common secret bundles.
+    "credentials.json",
+    "secrets.json",
+    "secrets.yaml",
+    "secrets.yml",
+    "secrets.toml",
+];
+
+const SENSITIVE_EXTENSIONS: &[&str] = &["pem", "key", "p12", "pfx", "jks", "keystore"];
+
+/// `(parent directory, file name)` pairs for credential files whose bare
+/// names are too generic to match on their own.
+const SENSITIVE_PARENT_FILES: &[(&str, &str)] = &[
+    (".aws", "credentials"),
+    (".kube", "config"),
+    (".docker", "config.json"),
+];
+
+/// Returns true when the path *name* identifies a credential or secret file.
+///
+/// This is purely lexical; use [`is_sensitive_target`] to also catch symlinks
+/// whose real target is sensitive.
 pub fn is_sensitive_path(path: &Path) -> bool {
     let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
         return false;
     };
-
     let lower = name.to_ascii_lowercase();
-    if lower == ".env.example" {
-        return false;
+
+    if let Some(suffix) = lower.strip_prefix(".env.") {
+        return !ENV_TEMPLATE_SUFFIXES.contains(&suffix);
+    }
+    if SENSITIVE_FILE_NAMES.contains(&lower.as_str()) {
+        return true;
+    }
+    if let Some((_, extension)) = lower.rsplit_once('.') {
+        if SENSITIVE_EXTENSIONS.contains(&extension) {
+            return true;
+        }
     }
 
-    lower == ".env"
-        || lower == ".envrc"
-        || lower.starts_with(".env.")
-        || lower == "auth.json"
-        || lower.ends_with(".pem")
-        || lower.ends_with(".key")
+    let parent = path
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|n| n.to_str())
+        .map(str::to_ascii_lowercase);
+    parent.is_some_and(|parent| {
+        SENSITIVE_PARENT_FILES
+            .iter()
+            .any(|(dir, file)| parent == *dir && lower == *file)
+    })
+}
+
+/// Like [`is_sensitive_path`], but also resolves symlinks so an innocuous
+/// alias (`notes.txt -> .env`) cannot be used to bypass the guard.
+pub fn is_sensitive_target(path: &Path) -> bool {
+    is_sensitive_path(path)
+        || std::fs::canonicalize(path)
+            .ok()
+            .is_some_and(|resolved| is_sensitive_path(&resolved))
 }
 
 pub fn is_gitignored(path: &Path, workdir: &Path) -> bool {
@@ -1259,8 +1331,47 @@ mod tests {
         assert!(is_sensitive_path(Path::new(".env")));
         assert!(is_sensitive_path(Path::new(".env.local")));
         assert!(is_sensitive_path(Path::new(".env.production")));
+        assert!(is_sensitive_path(Path::new(".env.test")));
         assert!(!is_sensitive_path(Path::new(".env.example")));
+        assert!(!is_sensitive_path(Path::new(".env.sample")));
+        assert!(!is_sensitive_path(Path::new(".ENV.Template")));
         assert!(!is_sensitive_path(Path::new("README.md")));
+    }
+
+    #[test]
+    fn sensitive_path_detection_matches_credential_files() {
+        for sensitive in [
+            "/home/u/.ssh/id_rsa",
+            "/home/u/.ssh/id_ed25519",
+            "project/.npmrc",
+            "project/.pypirc",
+            "/home/u/.netrc",
+            "/home/u/.pgpass",
+            "/home/u/.git-credentials",
+            "certs/server.KEY",
+            "certs/client.p12",
+            "certs/store.jks",
+            "config/credentials.json",
+            "deploy/secrets.yaml",
+            "/home/u/.aws/credentials",
+            "/home/u/.kube/config",
+            "/home/u/.docker/config.json",
+            "/state/ai48code/mcp-auth.json",
+        ] {
+            assert!(is_sensitive_path(Path::new(sensitive)), "{sensitive}");
+        }
+        for ordinary in [
+            "/home/u/.ssh/id_rsa.pub",
+            "/home/u/.ssh/known_hosts",
+            "src/secrets.ts",
+            "src/keyboard.rs",
+            "project/credentials",
+            "project/config",
+            "project/config.json",
+            "docs/monkey.keynote",
+        ] {
+            assert!(!is_sensitive_path(Path::new(ordinary)), "{ordinary}");
+        }
     }
 
     #[test]
@@ -1479,17 +1590,181 @@ mod tests {
         assert!(rx.try_recv().is_err());
     }
 
+    /// Asserts the call raises a sensitive-file prompt, then denies it.
+    async fn expect_sensitive_prompt(
+        perms: &ToolPermissions,
+        tool_id: &str,
+        params: serde_json::Value,
+    ) {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let pending = tokio::spawn({
+            let perms = perms.clone();
+            let tool_id = tool_id.to_string();
+            async move { perms.preflight("build", &tool_id, &params, Some(&tx)).await }
+        });
+        let prompt = match rx.recv().await {
+            Some(ChunkMessage::PermissionRequest(prompt)) => prompt,
+            _ => panic!("expected permission prompt for {tool_id}"),
+        };
+        assert!(
+            prompt.reason.contains("sensitive file"),
+            "unexpected reason for {tool_id}: {}",
+            prompt.reason
+        );
+        let _ = prompt.response_tx.send(PermissionResponse::Deny);
+        assert!(pending.await.expect("preflight task").is_err());
+    }
+
     #[tokio::test]
-    async fn sensitive_writes_are_allowed_by_default() {
+    async fn sensitive_writes_and_edits_prompt_by_default() {
         let perms = ToolPermissions::new("/tmp/workspace");
+        let env = serde_json::json!({ "file_path": "/tmp/workspace/.env" });
+
+        expect_sensitive_prompt(&perms, "write", env.clone()).await;
+        expect_sensitive_prompt(&perms, "edit", env).await;
+        expect_sensitive_prompt(
+            &perms,
+            "write_files",
+            serde_json::json!({ "files": [
+                { "file_path": "/tmp/workspace/README.md", "content": "ok" },
+                { "file_path": "/tmp/workspace/certs/server.key", "content": "secret" }
+            ]}),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn explicit_edit_allow_rule_bypasses_sensitive_write_prompt() {
+        let perms =
+            ToolPermissions::new("/tmp/workspace").with_permission_rules(vec![PermissionRule {
+                permission: "edit".to_string(),
+                pattern: "*".to_string(),
+                action: PermissionPolicyAction::Allow,
+            }]);
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let params = serde_json::json!({ "file_path": "/tmp/workspace/.env" });
 
-        let write_result = perms.preflight("build", "write", &params, Some(&tx)).await;
-        let edit_result = perms.preflight("build", "edit", &params, Some(&tx)).await;
+        let result = perms.preflight("build", "write", &params, Some(&tx)).await;
 
-        assert!(write_result.is_ok());
-        assert!(edit_result.is_ok());
+        assert!(result.is_ok());
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn later_path_rule_restores_sensitive_prompt_after_broad_allow() {
+        let rule = |pattern: &str, action| PermissionRule {
+            permission: "edit".to_string(),
+            pattern: pattern.to_string(),
+            action,
+        };
+        let perms = ToolPermissions::new("/tmp/workspace").with_permission_rules(vec![
+            rule("*", PermissionPolicyAction::Allow),
+            rule(".env*", PermissionPolicyAction::Ask),
+        ]);
+
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let ordinary = serde_json::json!({ "file_path": "/tmp/workspace/src/main.rs" });
+        assert!(perms
+            .preflight("build", "edit", &ordinary, Some(&tx))
+            .await
+            .is_ok());
+        assert!(rx.try_recv().is_err());
+
+        let pending = tokio::spawn({
+            let perms = perms.clone();
+            async move {
+                let params = serde_json::json!({ "file_path": "/tmp/workspace/.env" });
+                perms.preflight("build", "edit", &params, Some(&tx)).await
+            }
+        });
+        match rx.recv().await {
+            Some(ChunkMessage::PermissionRequest(prompt)) => {
+                let _ = prompt.response_tx.send(PermissionResponse::Deny);
+            }
+            _ => panic!("expected prompt for .env edit"),
+        }
+        assert!(pending.await.expect("preflight task").is_err());
+    }
+
+    #[tokio::test]
+    async fn read_allow_rule_exempts_specific_sensitive_file() {
+        let perms =
+            ToolPermissions::new("/tmp/workspace").with_permission_rules(vec![PermissionRule {
+                permission: "read".to_string(),
+                pattern: ".env.test".to_string(),
+                action: PermissionPolicyAction::Allow,
+            }]);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let exempt = serde_json::json!({ "file_path": "/tmp/workspace/.env.test" });
+
+        assert!(perms
+            .preflight("build", "read", &exempt, Some(&tx))
+            .await
+            .is_ok());
+        assert!(rx.try_recv().is_err());
+
+        expect_sensitive_prompt(
+            &perms,
+            "read",
+            serde_json::json!({ "file_path": "/tmp/workspace/.env" }),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn non_sensitive_writes_do_not_prompt() {
+        let perms = ToolPermissions::new("/tmp/workspace");
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let params = serde_json::json!({ "file_path": "/tmp/workspace/.env.example" });
+
+        let result = perms.preflight("build", "write", &params, Some(&tx)).await;
+
+        assert!(result.is_ok());
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn read_through_symlink_to_sensitive_file_prompts() {
+        let workspace = tempfile::tempdir().expect("tempdir");
+        let env = workspace.path().join(".env");
+        std::fs::write(&env, "API_KEY=secret").expect("write env");
+        let alias = workspace.path().join("notes.txt");
+        std::os::unix::fs::symlink(&env, &alias).expect("symlink");
+        let perms = ToolPermissions::new(workspace.path());
+
+        expect_sensitive_prompt(
+            &perms,
+            "read",
+            serde_json::json!({ "file_path": alias.display().to_string() }),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn grep_targeting_sensitive_file_prompts_but_directory_search_does_not() {
+        let workspace = tempfile::tempdir().expect("tempdir");
+        let env = workspace.path().join(".env");
+        std::fs::write(&env, "API_KEY=secret").expect("write env");
+        let perms = ToolPermissions::new(workspace.path());
+
+        expect_sensitive_prompt(
+            &perms,
+            "grep",
+            serde_json::json!({ "pattern": "API_KEY", "path": env.display().to_string() }),
+        )
+        .await;
+
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let result = perms
+            .preflight(
+                "build",
+                "grep",
+                &serde_json::json!({ "pattern": "API_KEY" }),
+                Some(&tx),
+            )
+            .await;
+        assert!(result.is_ok());
         assert!(rx.try_recv().is_err());
     }
 

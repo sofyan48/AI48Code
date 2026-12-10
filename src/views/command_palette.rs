@@ -311,7 +311,7 @@ fn core_palette_items(
             "remote",
             "Start Remote Host",
             "Application",
-            "Close the TUI and run crabcode serve",
+            "Close the TUI and run ai48code serve",
         ),
         (
             "refreshmodels",
@@ -337,7 +337,7 @@ fn core_palette_items(
             "Application",
             "Show MCP, formatter, and plugin status",
         ),
-        ("exit", "Quit Crabcode", "Application", "Exit the app"),
+        ("exit", "Quit AI48Code", "Application", "Exit the app"),
     ] {
         let Some(registered) = registry.get(command) else {
             continue;
@@ -528,7 +528,7 @@ fn core_palette_items(
             "open-storage",
             "Storage",
             "Application",
-            "Inspect Crabcode disk usage",
+            "Inspect AI48Code disk usage",
             None,
             &[],
         ),
@@ -1014,7 +1014,7 @@ mod tests {
             model: None,
             subtask: None,
             template: "check auth".to_string(),
-            source: CustomCommandSource::Config(PathBuf::from("crabcode.jsonc")),
+            source: CustomCommandSource::Config(PathBuf::from("ai48code.jsonc")),
             workdir: PathBuf::from("."),
         });
         let mut state = init_command_palette();

@@ -49,7 +49,7 @@ impl MaintenanceTask for JobCleanup {
     }
 }
 
-/// Job cleanup with an explicit max age + scope (used by `crabcode jobs clean`).
+/// Job cleanup with an explicit max age + scope (used by `ai48code jobs clean`).
 pub struct JobCleanupWithAge {
     pub max_age: Duration,
     pub scope: CleanupScope,

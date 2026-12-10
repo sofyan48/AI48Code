@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
-const PASTED_IMAGE_PREFIX: &str = "crabcode-clipboard-";
+const PASTED_IMAGE_PREFIX: &str = "ai48code-clipboard-";
 const PASTED_IMAGE_SUFFIX: &str = ".png";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,9 +186,9 @@ mod tests {
     #[test]
     fn pasted_images_scan_counts_matching_png_files_only() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("crabcode-clipboard-a.png"), [1u8; 4]).unwrap();
-        std::fs::write(dir.path().join("crabcode-clipboard-b.png"), [1u8; 6]).unwrap();
-        std::fs::write(dir.path().join("crabcode-clipboard-c.jpg"), [1u8; 8]).unwrap();
+        std::fs::write(dir.path().join("ai48code-clipboard-a.png"), [1u8; 4]).unwrap();
+        std::fs::write(dir.path().join("ai48code-clipboard-b.png"), [1u8; 6]).unwrap();
+        std::fs::write(dir.path().join("ai48code-clipboard-c.jpg"), [1u8; 8]).unwrap();
         std::fs::write(dir.path().join("other.png"), [1u8; 10]).unwrap();
 
         let row = collect_pasted_images_in_dir(dir.path());

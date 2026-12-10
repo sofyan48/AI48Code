@@ -212,6 +212,19 @@ pub fn handle_connect<'a>(
             .collect();
 
         items.sort_by(|a, b| a.name.cmp(&b.name));
+        items.insert(
+            0,
+            crate::command::registry::DialogItem {
+                id: crate::ui::components::custom_provider_form::CONNECT_ITEM_ID.to_string(),
+                name: "Custom OpenAI-compatible…".to_string(),
+                group: "Custom".to_string(),
+                description: "Add a provider by base URL (saved to your AI48Code config)"
+                    .to_string(),
+                tip: None,
+                provider_id: String::new(),
+                active: false,
+            },
+        );
 
         CommandResult::ShowDialog {
             title: "Connect a provider".to_string(),
@@ -981,7 +994,7 @@ pub async fn refresh_models() -> CommandResult {
 pub fn register_all_commands(registry: &mut Registry) {
     registry.register(Command {
         name: "exit".to_string(),
-        description: "Quit crabcode".to_string(),
+        description: "Quit AI48Code".to_string(),
         handler: handle_exit,
         hidden_tokens: vec![],
         chat_only: false,
@@ -1178,7 +1191,7 @@ mod tests {
     #[test]
     fn skill_slash_command_runs_the_user_prompt_instead_of_printing_skill_content() {
         let root = tempfile::tempdir().unwrap();
-        let directory = root.path().join(".crabcode/skills/test-skill-prompt");
+        let directory = root.path().join(".ai48code/skills/test-skill-prompt");
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(
             directory.join("SKILL.md"),
@@ -1610,7 +1623,7 @@ mod tests {
                 .map(|d| d.as_secs())
                 .unwrap_or_default();
             let cache_path =
-                std::path::PathBuf::from("/tmp/crabcode_test_cache/models_dev_cache.json");
+                std::path::PathBuf::from("/tmp/ai48code_test_cache/models_dev_cache.json");
             std::fs::create_dir_all(cache_path.parent().expect("cache parent"))
                 .expect("create test cache dir");
             let mut models = HashMap::new();

@@ -13,7 +13,7 @@ pub struct OpenAIRequestOptions {
     /// Use the ChatGPT Codex Responses Lite request contract.
     pub use_responses_lite: bool,
     /// Sticky prompt-cache routing key (Responses / chat-completions).
-    /// Typically the crabcode session id.
+    /// Typically the ai48code session id.
     pub prompt_cache_key: Option<String>,
 }
 

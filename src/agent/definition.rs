@@ -1059,7 +1059,7 @@ mod tests {
             ),
         );
         let params = serde_json::json!({
-            "path": "/var/folders/example/crabcode-clipboard.png"
+            "path": "/var/folders/example/ai48code-clipboard.png"
         });
         let permissions = crate::tools::ToolPermissions::new("/tmp/workspace")
             .with_agent_permission_rules(registry.permission_rules_map());

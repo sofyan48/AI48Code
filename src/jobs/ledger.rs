@@ -270,7 +270,7 @@ pub enum CleanupScope {
     },
     /// All jobs whose workdir matches this project.
     Project { workdir: PathBuf },
-    /// Every finished job crabcode knows about.
+    /// Every finished job ai48code knows about.
     Global,
 }
 

@@ -444,7 +444,7 @@ impl Provider for OpenAI {
         let request_diagnostics =
             openai_request_diagnostics(self, &input, tools, &body, &request_headers);
 
-        if let Ok(dir) = std::env::var("CRABCODE_DUMP_REQUEST_DIR") {
+        if let Ok(dir) = std::env::var("AI48CODE_DUMP_REQUEST_DIR") {
             let path = std::path::PathBuf::from(dir).join(format!(
                 "openai-responses-{}.json",
                 std::time::SystemTime::now()

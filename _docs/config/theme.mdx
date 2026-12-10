@@ -1,17 +1,17 @@
 ---
 title: Theme
-description: Theme config in crabcode.
+description: Theme config in AI48Code.
 ---
 
 # Theme
 
 Theme support is mostly OpenCode-compatible: you can use `theme` IDs and OpenCode-style theme files.
 
-The one difference is intentional: `theme` is **not** cross-merged from OpenCode files like `.opencode/opencode.jsonc` (or equivalent local/global variants). Crabcode only reads theme settings from its own crabcode config files.
+AI48Code only reads theme settings (and custom theme files) from its own AI48Code config files and directories; OpenCode files are never loaded.
 
 Reasons:
-1. `theme` is a terminal rendering concern in crabcode, while OpenCode theme settings may include desktop-only assumptions.
-2. Keeping only crabcode-owned theme config makes precedence predictable for users.
+1. `theme` is a terminal rendering concern in AI48Code, while OpenCode theme settings may include desktop-only assumptions.
+2. Keeping only ai48code-owned theme config makes precedence predictable for users.
 3. It avoids accidental overrides when existing OpenCode configs are shared across tools.
 
 ## Appearance
@@ -19,7 +19,7 @@ Reasons:
 Every theme has an `appearance` of either `"dark"` or `"light"`:
 
 - Declared in theme JSON as `"appearance": "dark"` or `"appearance": "light"`.
-- If omitted, Crabcode infers it from the theme's background luminance.
+- If omitted, AI48Code infers it from the theme's background luminance.
 - Searchable in `/themes`: type `light` or `dark` to filter the list.
 - Selecting a theme aligns the UI's dark/light color slots to that appearance.
 

@@ -13,7 +13,7 @@ pub struct AddRequest {
     pub command: Vec<String>,
     /// Overrides process cwd. `None` uses the current directory.
     pub cwd: Option<PathBuf>,
-    /// Overrides `XDG_CONFIG_HOME`. `None` uses the crabcode default.
+    /// Overrides `XDG_CONFIG_HOME`. `None` uses the ai48code default.
     pub xdg_config_home: Option<PathBuf>,
 }
 
@@ -59,10 +59,10 @@ pub fn add_mcp(request: AddRequest) -> Result<PathBuf> {
         .clone()
         .unwrap_or_else(crate::config::configuration::xdg_config_home);
     let path = if request.global {
-        config_path(&global_candidates(&xdg), "Crabcode global")?
+        config_path(&global_candidates(&xdg), "AI48Code global")?
     } else {
         let project_root = crate::config::configuration::discover_project_root(&cwd);
-        config_path(&project_candidates(&project_root), "Crabcode local")?
+        config_path(&project_candidates(&project_root), "AI48Code local")?
     };
 
     let existing = if path.is_file() {
@@ -129,25 +129,23 @@ fn local_server(command: &[String], environment: Option<Value>) -> Value {
 
 fn project_candidates(project_root: &Path) -> Vec<PathBuf> {
     vec![
-        project_root.join(".crabcode").join("crabcode.jsonc"),
-        project_root.join(".crabcode").join("crabcode.json"),
-        project_root.join(".opencode").join("crabcode.jsonc"),
-        project_root.join(".opencode").join("crabcode.json"),
-        project_root.join("crabcode.jsonc"),
-        project_root.join("crabcode.json"),
+        project_root.join(".ai48code").join("ai48code.jsonc"),
+        project_root.join(".ai48code").join("ai48code.json"),
+        project_root.join("ai48code.jsonc"),
+        project_root.join("ai48code.json"),
     ]
 }
 
-fn global_candidates(xdg_config_home: &Path) -> Vec<PathBuf> {
+pub(crate) fn global_candidates(xdg_config_home: &Path) -> Vec<PathBuf> {
     vec![
-        xdg_config_home.join("crabcode").join("crabcode.jsonc"),
-        xdg_config_home.join("crabcode").join("crabcode.json"),
-        xdg_config_home.join("crabcode.jsonc"),
-        xdg_config_home.join("crabcode.json"),
+        xdg_config_home.join("ai48code").join("ai48code.jsonc"),
+        xdg_config_home.join("ai48code").join("ai48code.json"),
+        xdg_config_home.join("ai48code.jsonc"),
+        xdg_config_home.join("ai48code.json"),
     ]
 }
 
-fn config_path(candidates: &[PathBuf], label: &str) -> Result<PathBuf> {
+pub(crate) fn config_path(candidates: &[PathBuf], label: &str) -> Result<PathBuf> {
     let existing: Vec<&PathBuf> = candidates.iter().filter(|path| path.is_file()).collect();
     match existing.as_slice() {
         [] => Ok(candidates[0].clone()),
@@ -162,7 +160,7 @@ fn config_path(candidates: &[PathBuf], label: &str) -> Result<PathBuf> {
     }
 }
 
-fn write_atomic(path: &Path, text: &str) -> Result<()> {
+pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .with_context(|| format!("Failed to create {}", parent.display()))?;
@@ -196,6 +194,107 @@ fn upsert_mcp_server(text: &str, name: &str, server: &Value) -> Result<String> {
     let after = parse_config(&updated)?;
     ensure_preserved(&before, &after, name, server)?;
     Ok(updated)
+}
+
+/// Inserts or replaces `root[section][key] = value` in a JSONC config while
+/// leaving comments and every other key byte-for-byte intact. Shared by config
+/// writers other than MCP (e.g. custom providers).
+pub(crate) fn upsert_section_entry(
+    text: &str,
+    section: &str,
+    key: &str,
+    value: &Value,
+) -> Result<String> {
+    let before = parse_config(text)?;
+    let mut entry = Map::new();
+    entry.insert(key.to_string(), value.clone());
+    let section_value = Value::Object(entry);
+
+    let updated = if text_without_comments(text).is_empty() {
+        let mut root = Map::new();
+        root.insert(section.to_string(), section_value);
+        let mut body = text.to_string();
+        if !body.is_empty() && !body.ends_with(['\n', '\r']) {
+            body.push('\n');
+        }
+        body.push_str(&serde_json::to_string_pretty(&Value::Object(root)).expect("json object"));
+        body.push('\n');
+        body
+    } else {
+        splice_section_entry(text, section, key, value, &section_value)?
+    };
+
+    let after = parse_config(&updated)?;
+    let (Some(before_obj), Some(after_obj)) = (before.as_object(), after.as_object()) else {
+        bail!("config must be a JSON object");
+    };
+    for (name, existing) in before_obj {
+        if name != section && after_obj.get(name) != Some(existing) {
+            bail!("refusing to rewrite config; key {name} would change");
+        }
+    }
+    let Some(after_section) = after_obj.get(section).and_then(Value::as_object) else {
+        bail!("{section} must be an object");
+    };
+    if after_section.get(key) != Some(value) {
+        bail!("{section}.{key} was not written");
+    }
+    if let Some(before_section) = before_obj.get(section).and_then(Value::as_object) {
+        for (name, existing) in before_section {
+            if name != key && after_section.get(name) != Some(existing) {
+                bail!("refusing to rewrite config; {section}.{name} would change");
+            }
+        }
+    }
+    Ok(updated)
+}
+
+fn splice_section_entry(
+    text: &str,
+    section: &str,
+    key: &str,
+    value: &Value,
+    section_value: &Value,
+) -> Result<String> {
+    let mut cursor = Cursor::new(text);
+    cursor.skip_ws_and_comments()?;
+    if cursor.peek() != Some('{') {
+        bail!("config must be a JSON object");
+    }
+    let root = cursor.parse_object()?;
+    cursor.skip_ws_and_comments()?;
+    if !cursor.eof() {
+        bail!("config must be a JSON object");
+    }
+
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let Some(section_prop) = root.props.iter().rev().find(|prop| prop.key == section) else {
+        let indent = object_child_indent(text, &root, None);
+        return Ok(insert_property(
+            text,
+            &root,
+            section,
+            section_value,
+            &indent,
+            nl,
+        ));
+    };
+
+    let mut nested = Cursor::new(text);
+    nested.i = section_prop.value_start;
+    if nested.peek() != Some('{') {
+        bail!("{section} must be an object");
+    }
+    let section_obj = nested.parse_object()?;
+    if nested.i != section_prop.value_end {
+        bail!("{section} must be an object");
+    }
+
+    if let Some(existing) = section_obj.props.iter().rev().find(|prop| prop.key == key) {
+        return Ok(replace_value(text, existing, value, nl));
+    }
+    let indent = object_child_indent(text, &section_obj, Some(section_prop.key_start));
+    Ok(insert_property(text, &section_obj, key, value, &indent, nl))
 }
 
 fn fresh_config(name: &str, server: &Value) -> String {
@@ -734,7 +833,7 @@ mod tests {
         let xdg = tempfile::tempdir().unwrap();
         let path = add_mcp(sample(dir.path(), xdg.path(), false)).unwrap();
         let root = dir.path().canonicalize().unwrap();
-        assert_eq!(path, root.join(".crabcode/crabcode.jsonc"));
+        assert_eq!(path, root.join(".ai48code/ai48code.jsonc"));
         let text = fs::read_to_string(&path).unwrap();
         let value: Value = json5::from_str(&text).unwrap();
         assert_eq!(
@@ -750,7 +849,7 @@ mod tests {
     fn adds_local_server_with_env_and_preserves_comments() {
         let dir = tempfile::tempdir().unwrap();
         let xdg = tempfile::tempdir().unwrap();
-        let config = dir.path().join(".crabcode/crabcode.jsonc");
+        let config = dir.path().join(".ai48code/ai48code.jsonc");
         fs::create_dir_all(config.parent().unwrap()).unwrap();
         fs::write(
             &config,
@@ -789,7 +888,7 @@ mod tests {
     fn replaces_existing_server_and_keeps_siblings() {
         let dir = tempfile::tempdir().unwrap();
         let xdg = tempfile::tempdir().unwrap();
-        let config = dir.path().join("crabcode.json");
+        let config = dir.path().join("ai48code.json");
         fs::write(
             &config,
             "{\n  \"mcp\": {\n    // servers\n    \"context7\": { \"type\": \"remote\", \"url\": \"https://old.example\" },\n    \"other\": { \"type\": \"remote\", \"url\": \"https://other.example\" }\n  }\n}\n",
@@ -801,7 +900,7 @@ mod tests {
         let path = add_mcp(request).unwrap();
         assert_eq!(
             path,
-            dir.path().canonicalize().unwrap().join("crabcode.json")
+            dir.path().canonicalize().unwrap().join("ai48code.json")
         );
 
         let text = fs::read_to_string(&config).unwrap();
@@ -813,14 +912,14 @@ mod tests {
         );
         assert_eq!(value["mcp"]["context7"]["headers"]["X-Token"], "secret");
         assert_eq!(value["mcp"]["other"]["url"], "https://other.example");
-        assert!(!dir.path().join(".crabcode/crabcode.jsonc").exists());
+        assert!(!dir.path().join(".ai48code/ai48code.jsonc").exists());
     }
 
     #[test]
     fn adds_into_existing_servers_map() {
         let dir = tempfile::tempdir().unwrap();
         let xdg = tempfile::tempdir().unwrap();
-        let config = dir.path().join(".crabcode/crabcode.jsonc");
+        let config = dir.path().join(".ai48code/ai48code.jsonc");
         fs::create_dir_all(config.parent().unwrap()).unwrap();
         fs::write(
             &config,
@@ -842,12 +941,12 @@ mod tests {
     }
 
     #[test]
-    fn global_flag_writes_the_global_crabcode_config() {
+    fn global_flag_writes_the_global_ai48code_config() {
         let dir = tempfile::tempdir().unwrap();
         let xdg = tempfile::tempdir().unwrap();
         let path = add_mcp(sample(dir.path(), xdg.path(), true)).unwrap();
-        assert_eq!(path, xdg.path().join("crabcode/crabcode.jsonc"));
-        assert!(!dir.path().join(".crabcode/crabcode.jsonc").exists());
+        assert_eq!(path, xdg.path().join("ai48code/ai48code.jsonc"));
+        assert!(!dir.path().join(".ai48code/ai48code.jsonc").exists());
     }
 
     #[test]
@@ -863,7 +962,7 @@ mod tests {
             dir.path()
                 .canonicalize()
                 .unwrap()
-                .join(".crabcode/crabcode.jsonc")
+                .join(".ai48code/ai48code.jsonc")
         );
     }
 
@@ -871,13 +970,13 @@ mod tests {
     fn rejects_multiple_config_files_without_writing() {
         let dir = tempfile::tempdir().unwrap();
         let xdg = tempfile::tempdir().unwrap();
-        fs::create_dir_all(dir.path().join(".crabcode")).unwrap();
-        fs::write(dir.path().join(".crabcode/crabcode.jsonc"), "{}\n").unwrap();
-        fs::write(dir.path().join("crabcode.json"), "{}\n").unwrap();
+        fs::create_dir_all(dir.path().join(".ai48code")).unwrap();
+        fs::write(dir.path().join(".ai48code/ai48code.jsonc"), "{}\n").unwrap();
+        fs::write(dir.path().join("ai48code.json"), "{}\n").unwrap();
         let err = add_mcp(sample(dir.path(), xdg.path(), false)).unwrap_err();
         assert!(err.to_string().contains("Multiple config files"));
         assert_eq!(
-            fs::read_to_string(dir.path().join(".crabcode/crabcode.jsonc")).unwrap(),
+            fs::read_to_string(dir.path().join(".ai48code/ai48code.jsonc")).unwrap(),
             "{}\n"
         );
     }

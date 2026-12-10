@@ -2,8 +2,8 @@ use anyhow::{anyhow, Context, Result};
 use std::path::{Component, Path, PathBuf};
 
 pub fn root_dir() -> PathBuf {
-    if cfg!(test) || std::env::var_os("CRABCODE_TEST_MODE").is_some() {
-        PathBuf::from("/tmp/crabcode_test_data/attachments")
+    if cfg!(test) || std::env::var_os("AI48CODE_TEST_MODE").is_some() {
+        PathBuf::from("/tmp/ai48code_test_data/attachments")
     } else {
         super::get_data_dir().join("attachments")
     }

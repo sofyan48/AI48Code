@@ -1,38 +1,35 @@
 ---
-title: crabcode
+title: AI48Code
 description: A fast, terminal-first coding agent built in Rust.
 ---
 
 # Build faster in your terminal
 
-![Crabcode banner](/static/crabcode_banner.jpg)
+![AI48Code banner](/static/crabcode_banner.jpg)
 
-**crabcode** is a Rust-first coding agent that lives in your terminal.
+**AI48Code** is a Rust-first coding agent that lives in your terminal.
 
 This project was literally just "what if I built opencode, in rust?". Same UX, no context switching, no heavy IDE—just fast startup, keyboard-driven workflows, and the AI models you already use.
 
 ```bash
-brew install blankeos/tap/crabcode # Homebrew (macOS/Linux)
-npm install -g crabcode            # or npm
-bun install -g crabcode            # or bun
-cargo binstall crabcode            # or cargo-binstall (prebuilt binary, faster)
-cargo install crabcode             # or cargo (build from source)
-curl -sSL https://raw.githubusercontent.com/Blankeos/crabcode/main/install.sh | sh # or linux/macos (via curl)
+# Build and install from source
+cd remote-client && bun install && bun run build && cd ..
+cargo install --path . --locked
 ```
 
 ---
 
-## What is crabcode?
+## What is AI48Code?
 
-|                | OpenCode                     | crabcode                     |
+|                | OpenCode                     | AI48Code                     |
 | -------------- | ---------------------------- | ---------------------------- |
 | **Platforms**  | Terminal, Desktop, IDE       | Terminal only                |
 | **Built with** | TypeScript / Electron        | Rust                         |
 | **Focus**      | Multi-platform, feature-rich | Terminal-native, lightweight |
 
-crabcode is a focused, terminal-only coding agent—just the TUI, built in Rust for speed and memory-efficiency. OpenCode gives you options across multiple platforms; crabcode picks one and does it well.
+AI48Code is a fork of [crabcode](https://github.com/blankeos/crabcode), released under the same MIT License. It is a focused, terminal-only coding agent—just the TUI, built in Rust for speed and memory-efficiency. OpenCode gives you options across multiple platforms; AI48Code picks one and does it well.
 
-**Coming from OpenCode?** Your existing config at `~/.config/opencode/opencode.jsonc` is automatically picked up.
+**Coming from OpenCode?** AI48Code keeps its config standalone and does not read OpenCode files, but the format is compatible: copy `opencode.jsonc` to `~/.config/ai48code/ai48code.jsonc`.
 
 ---
 
@@ -40,6 +37,6 @@ crabcode is a focused, terminal-only coding agent—just the TUI, built in Rust 
 
 - [Quickstart](/quickstart) – Get up and running in 5 minutes
 - [File Actions](/config/file-actions) – Open files in your preferred editor, reveal them in your file manager, or copy their absolute paths
-- [ACP Integration](/acp) – Use crabcode from an ACP-compatible editor
+- [ACP Integration](/acp) – Use AI48Code from an ACP-compatible editor
 - [Configuration](/config) – OpenCode-compatible config, notifications, and themes
-- [GitHub](https://github.com/blankeos/crabcode) – Source code and issues
+- [GitHub](https://github.com/sofyan48/AI48Code) – Source code and issues

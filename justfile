@@ -19,37 +19,37 @@ remote-host-dev bind="127.0.0.1:8421":
 
 [doc('Phone on same LAN: http://<this-machine-ip>:4271 (API proxied to {{ api }} on the host)')]
 remote-client-dev api="http://127.0.0.1:8421":
-    cd remote-client && CRABCODE_REMOTE_API_ORIGIN="{{ api }}" bun run dev
+    cd remote-client && AI48CODE_REMOTE_API_ORIGIN="{{ api }}" bun run dev
 
 dist-build *args:
     just remote-client-build
     dist build {{ args }}
 
 preview *args:
-    ./target/release/crabcode {{ args }}
+    ./target/release/ai48code {{ args }}
 
 dpreview *args:
-    ./target/debug/crabcode {{ args }}
+    ./target/debug/ai48code {{ args }}
 
 gen-themes *args:
     bun run scripts/gen-themes.ts {{ args }}
 
 [doc("""
-  Agent self-eval benchmarks (crabcode / opencode / codex / grok-build).
+  Agent self-eval benchmarks (ai48code / opencode / codex / grok-build).
 
   Pass-through args to scripts/bench-agents.ts. Reports → benchmark-reports/
 
   just bench-agents
   just bench-agents --model openai/gpt-5.5
   just bench-agents --tasks bugfix-js,add-rust-test --model openai/gpt-5.5
-  just bench-agents --agents crabcode,grok-build
-  just bench-agents --agents crabcode,grok-build --tasks bugfix-js --model grok-4.5
-  BENCH_CRABCODE_REASONING=high just bench-agents --model openai/gpt-5.5
+  just bench-agents --agents ai48code,grok-build
+  just bench-agents --agents ai48code,grok-build --tasks bugfix-js --model grok-4.5
+  BENCH_AI48CODE_REASONING=high just bench-agents --model openai/gpt-5.5
   just bench-agents --list-tasks
   just bench-agents --estimate
   just bench-agents --help
 
-  Crabcode reasoning: BENCH_CRABCODE_REASONING (default medium).
+  AI48Code reasoning: BENCH_AI48CODE_REASONING (default medium).
   OpenAI model ids may fail on grok-build — use an xAI model or drop it from --agents.
 """)]
 bench-agents *args:
@@ -62,7 +62,7 @@ bench-agents *args:
   Ends with: Add this to PERF.md? [y/N]
 
   just bench-perf
-  just bench-perf --agents crabcode,codex,grok
+  just bench-perf --agents ai48code,codex,grok
   just bench-perf --section idle --settle 5 --sample 15
   just bench-perf --write-perf          # skip prompt, update PERF.md
   just bench-perf --no-write-perf       # skip prompt, don't update

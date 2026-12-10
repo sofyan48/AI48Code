@@ -18,7 +18,7 @@ pub async fn run(cwd: Option<PathBuf>) -> Result<()> {
     let config = crate::config::ConfigLoader::load_for(&cwd)
         .context("failed to load configuration for provider login")?;
     if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
-        bail!("provider login requires an interactive terminal; run crabcode acp --login in a terminal");
+        bail!("provider login requires an interactive terminal; run ai48code acp --login in a terminal");
     }
     eprintln!("Connect a provider (no chat will be started).");
     eprintln!(

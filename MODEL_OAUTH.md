@@ -8,7 +8,7 @@ But for ChatGPT Plus/Pro specifically (using Codex via ChatGPT subscription), th
 
 ## What I verified
 
-### Current crabcode behavior
+### Current AI48Code behavior
 
 - `auth.json` persistence exists and already supports `type: "api"` and `type: "oauth"` in `src/persistence/auth.rs`.
 - `/connect` currently always routes provider selection to API key entry in `src/app.rs` + `src/ui/components/api_key_input.rs`.
@@ -49,7 +49,7 @@ Conclusion: **aisdk-rs in current form is not enough for full ChatGPT Plus/Pro C
 
 ### In scope (now)
 
-- OpenAI-only OAuth support in crabcode.
+- OpenAI-only OAuth support in AI48Code.
 - `/connect` method selection for OpenAI:
   1. ChatGPT Plus/Pro (browser)
   2. ChatGPT Plus/Pro (headless)
@@ -143,7 +143,7 @@ Add to OpenAI provider settings in aisdk-rs:
 - customizable response path (default `/v1/responses`)
 - additional headers map
 
-Then crabcode can configure:
+Then AI48Code can configure:
 
 - base URL: `https://chatgpt.com/backend-api/codex`
 - response path: `responses`
@@ -152,11 +152,11 @@ Then crabcode can configure:
   - `ChatGPT-Account-Id` when present
   - optional `originator` / user-agent parity headers if required
 
-This keeps crabcode on one streaming stack and avoids a separate custom SSE client for OpenAI OAuth.
+This keeps AI48Code on one streaming stack and avoids a separate custom SSE client for OpenAI OAuth.
 
 #### B. Fallback path (if you avoid aisdk-rs patch)
 
-Implement a dedicated reqwest SSE transport in crabcode just for OpenAI OAuth Codex and map events into existing `ChunkMessage` flow.
+Implement a dedicated reqwest SSE transport in AI48Code just for OpenAI OAuth Codex and map events into existing `ChunkMessage` flow.
 
 This works, but increases maintenance and duplicates provider logic already centralized in aisdk-rs.
 
@@ -210,7 +210,7 @@ For OpenAI + OAuth auth type:
 ## Phase 3 - Inference transport
 
 1. Implement recommended aisdk-rs extension (path override + extra headers), then bump/update usage.
-2. In crabcode stream path, branch OpenAI auth mode:
+2. In AI48Code stream path, branch OpenAI auth mode:
    - API key: standard OpenAI API
    - OAuth: Codex endpoint + OAuth headers
 3. Add base URL fallback for OpenAI when models.dev `api` is empty (`https://api.openai.com`).
@@ -261,7 +261,7 @@ For OpenAI + OAuth auth type:
 
 ## Final feasibility verdict
 
-This feature is feasible and a good fit for crabcode.
+This feature is feasible and a good fit for AI48Code.
 
 The only notable blocker is that current aisdk-rs OpenAI transport is too rigid for ChatGPT Plus/Pro Codex endpoint requirements. Once we add minimal path/header configurability (or implement a temporary custom transport), the rest is straightforward engineering work in auth flow + connect UX.
 
@@ -293,5 +293,5 @@ The only notable blocker is that current aisdk-rs OpenAI transport is too rigid 
 
 - `cargo test` targeted for new mixed-output tests in `aisdk-rs`.
 - `cargo check --features openai` in `aisdk-rs`.
-- `cargo check` in `crabcode`.
+- `cargo check` in `ai48code`.
 - Manual smoke: ask for a task that typically needs `glob -> read -> summarize` and verify multi-step tool loop no longer stops after first call.

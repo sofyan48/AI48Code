@@ -4,7 +4,7 @@ import { LOGO_ART } from "./ascii-art"
 import { relativeTime } from "./shared-utils"
 
 /** Character widths (not UTF-8 bytes — block glyphs are multi-byte). */
-const LOGO_COLS = 48
+const LOGO_COLS = 45
 const MASCOT_COLS = 16
 /** Mono glyph advance ≈ this fraction of `1em`. */
 const MONO_CHAR_EM = 0.6
@@ -22,14 +22,16 @@ export function EmptyThread(props: {
           class="remote-empty-brand grid w-full min-w-0 max-w-[min(42rem,100%)] justify-items-center gap-4 overflow-x-clip sm:gap-5 [container-type:inline-size]"
           aria-label={props.projectName}
         >
-          <pre
-            class="remote-empty-mascot m-0 min-w-0 max-w-full overflow-x-clip whitespace-pre font-mono font-bold leading-none tracking-normal text-[var(--brand-primary)] [font-variant-ligatures:none]"
-            style={{
-              "font-size": `min(1.55rem, calc(100cqi / (${MASCOT_COLS} * ${MONO_CHAR_EM}) * 0.72))`,
-            }}
-          >
-            {props.mascotFrame}
-          </pre>
+          <Show when={props.mascotFrame}>
+            <pre
+              class="remote-empty-mascot m-0 min-w-0 max-w-full overflow-x-clip whitespace-pre font-mono font-bold leading-none tracking-normal text-[var(--brand-primary)] [font-variant-ligatures:none]"
+              style={{
+                "font-size": `min(1.55rem, calc(100cqi / (${MASCOT_COLS} * ${MONO_CHAR_EM}) * 0.72))`,
+              }}
+            >
+              {props.mascotFrame}
+            </pre>
+          </Show>
           <pre
             class="remote-empty-logo m-0 min-w-0 max-w-full overflow-x-clip whitespace-pre bg-[linear-gradient(180deg,var(--brand-primary)_0_63%,var(--brand-dim)_63%_100%)] bg-clip-text font-mono font-bold leading-none tracking-normal text-transparent [font-variant-ligatures:none]"
             style={{

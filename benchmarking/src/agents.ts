@@ -5,7 +5,7 @@ import { shellQuote } from './format.ts'
 import type { AgentName, BenchmarkTask } from './types.ts'
 
 export const AGENT_LABELS: Record<AgentName, string> = {
-  crabcode: '🦀 crabcode',
+  ai48code: '🦀 ai48code',
   opencode: '🔲 opencode',
   codex: '⚛️ codex',
   'grok-build': '⬛ grok-build',
@@ -22,7 +22,7 @@ export function agentEnvPrefix(agent: AgentName) {
 
 export function commandFor(agent: AgentName, prompt: string, model: string) {
   const defaults: Record<AgentName, string> = {
-    crabcode: defaultCrabcodeCommand(),
+    ai48code: defaultAI48CodeCommand(),
     opencode: 'opencode run --dangerously-skip-permissions -m {model} {prompt}',
     codex: 'codex exec --ephemeral --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox -m {model} {prompt}',
     'grok-build': defaultGrokBuildCommand(),
@@ -74,25 +74,25 @@ export function modelForAgent(agent: AgentName, modelRef: string) {
   return modelRef
 }
 
-function defaultCrabcodeCommand() {
-  const reasoning = shellQuote(process.env.BENCH_CRABCODE_REASONING?.trim() || 'medium')
+function defaultAI48CodeCommand() {
+  const reasoning = shellQuote(process.env.BENCH_AI48CODE_REASONING?.trim() || 'medium')
   const args = `-p -m {model} --reasoning-effort ${reasoning} --no-session-persistence --dangerously-skip-permissions {prompt}`
-  const configuredBinary = process.env.BENCH_CRABCODE_BIN?.trim()
+  const configuredBinary = process.env.BENCH_AI48CODE_BIN?.trim()
   if (configuredBinary) {
     return `${shellQuote(configuredBinary)} ${args}`
   }
 
-  const installedBinary = findExecutableOnPath('crabcode')
+  const installedBinary = findExecutableOnPath('ai48code')
   if (installedBinary) {
     return `${shellQuote(installedBinary)} ${args}`
   }
 
-  const releaseBinary = join(REPO_ROOT, 'target', 'release', 'crabcode')
+  const releaseBinary = join(REPO_ROOT, 'target', 'release', 'ai48code')
   if (existsSync(releaseBinary)) {
     return `${shellQuote(releaseBinary)} ${args}`
   }
 
-  const binary = join(REPO_ROOT, 'target', 'debug', 'crabcode')
+  const binary = join(REPO_ROOT, 'target', 'debug', 'ai48code')
   if (existsSync(binary)) {
     return `${shellQuote(binary)} ${args}`
   }

@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn list_blank_path_uses_workspace() {
-        let dir = unique_temp_dir("crabcode_list_tool_blank_path_test");
+        let dir = unique_temp_dir("ai48code_list_tool_blank_path_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
         std::fs::write(dir.join("workspace.txt"), "x").expect("test file should be written");
 
@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn list_missing_path_remains_an_error() {
-        let dir = unique_temp_dir("crabcode_list_tool_missing_path_test");
+        let dir = unique_temp_dir("ai48code_list_tool_missing_path_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
 
         let result = tokio_test::block_on(
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn list_outputs_direct_entries_sorted_with_directory_markers() {
-        let dir = unique_temp_dir("crabcode_list_tool_test");
+        let dir = unique_temp_dir("ai48code_list_tool_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
         std::fs::create_dir_all(dir.join("src")).expect("child dir should be created");
         std::fs::write(dir.join("README.md"), "x").expect("test file should be written");
@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn list_supports_offset_and_limit() {
-        let dir = unique_temp_dir("crabcode_list_tool_page_test");
+        let dir = unique_temp_dir("ai48code_list_tool_page_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
 
         for name in ["a.txt", "b.txt", "c.txt"] {

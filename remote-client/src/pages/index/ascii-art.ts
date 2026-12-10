@@ -1,12 +1,8 @@
-import crabcodeLogo from "../../../../crabcode-logo.txt?raw"
-import mascotArt from "../../../../mascot.txt?raw"
+import ai48codeLogo from "../../../../ai48code-logo.txt?raw"
 
-export const LOGO_ART = normalizeArt(crabcodeLogo, { trimCommonIndent: true })
-export const MASCOT_FRAMES = mascotArt
-  .trimEnd()
-  .split(/\n\s*\n/)
-  .filter((frame) => frame.trim().length > 0)
-  .map((frame) => normalizeArt(frame))
+export const LOGO_ART = normalizeArt(ai48codeLogo, { trimCommonIndent: true })
+/** The AI48Code brand has no mascot; kept empty so callers render only the logo. */
+export const MASCOT_FRAMES: string[] = []
 
 function normalizeArt(source: string, options: { trimCommonIndent?: boolean } = {}) {
   let lines = source.trimEnd().split("\n")

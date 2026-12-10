@@ -1,6 +1,6 @@
 import type { SavedServer } from "./page-types"
 
-const SERVERS_KEY = "crabcode.remote.servers"
+const SERVERS_KEY = "ai48code.remote.servers"
 
 export function loadSavedServers(): SavedServer[] {
   try {

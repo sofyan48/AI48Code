@@ -11,7 +11,7 @@ fn main() {
 
     if !dist_dir.join("index.html").is_file() {
         panic!(
-            "remote client assets are missing; run `just remote-client-build` before building crabcode"
+            "remote client assets are missing; run `just remote-client-build` before building ai48code"
         );
     }
 

@@ -6,15 +6,15 @@ const MAX_TERMINAL_TITLE_CHARS: usize = 240;
 #[cfg(target_os = "macos")]
 const MACOS_NOTIFIER_CACHE_VERSION: &str = "macos-notifier-v3";
 #[cfg(target_os = "macos")]
-const MACOS_NOTIFIER_APP_NAME: &str = "Crabcode Notifier.app";
+const MACOS_NOTIFIER_APP_NAME: &str = "AI48Code Notifier.app";
 #[cfg(target_os = "macos")]
-const MACOS_NOTIFIER_BUNDLE_ID: &str = "tl.carlo.crabcode.notifier";
+const MACOS_NOTIFIER_BUNDLE_ID: &str = "tl.carlo.ai48code.notifier";
 #[cfg(target_os = "macos")]
-const MACOS_NOTIFIER_EXECUTABLE: &str = "CrabcodeNotifier";
+const MACOS_NOTIFIER_EXECUTABLE: &str = "AI48CodeNotifier";
 #[cfg(target_os = "macos")]
-const MACOS_NOTIFIER_ICON_FILE: &str = "CrabcodeNotifier";
+const MACOS_NOTIFIER_ICON_FILE: &str = "AI48CodeNotifier";
 #[cfg(target_os = "macos")]
-const MACOS_NOTIFIER_MARKER: &str = ".crabcode-notifier-ready";
+const MACOS_NOTIFIER_MARKER: &str = ".ai48code-notifier-ready";
 #[cfg(target_os = "macos")]
 const MACOS_NOTIFIER_ICON_PNG: &[u8] = include_bytes!("../favicon.png");
 
@@ -45,10 +45,10 @@ fn notification_title(workspace_name: Option<&str>) -> String {
         .map(sanitize_notification_title_part)
         .filter(|name| !name.is_empty())
     else {
-        return "crabcode".to_string();
+        return "AI48Code".to_string();
     };
 
-    format!("crabcode | {workspace_name}")
+    format!("AI48Code | {workspace_name}")
 }
 
 fn sanitize_notification_title_part(value: &str) -> String {
@@ -62,7 +62,7 @@ pub fn notify_test_event() -> io::Result<()> {
         Some("local app icon test"),
         None,
     );
-    let macos_title = with_crab_title(&title);
+    let macos_title = with_brand_title(&title);
     try_notify_macos_app(&macos_title, &subtitle, &body)
 }
 
@@ -93,7 +93,7 @@ impl Default for NotificationOptions {
             workspace_name: None,
 
             #[cfg(target_os = "macos")]
-            macos_backend: crate::config::MacosNotificationBackend::CrabcodeNotifier,
+            macos_backend: crate::config::MacosNotificationBackend::AI48CodeNotifier,
         }
     }
 }
@@ -108,7 +108,7 @@ pub fn notify_event_with_options(
 
     #[cfg(target_os = "macos")]
     {
-        let macos_title = with_crab_title(&title);
+        let macos_title = with_brand_title(&title);
         if options.macos_backend == crate::config::MacosNotificationBackend::Osascript
             || try_notify_macos_app(&macos_title, &subtitle, &body).is_err()
         {
@@ -128,7 +128,7 @@ pub fn notify_event_with_options(
 
         let _ = Command::new("notify-send")
             .arg("-a")
-            .arg("crabcode")
+            .arg("AI48Code")
             .arg(summary)
             .arg(body)
             .spawn();
@@ -276,17 +276,17 @@ fn notification_content(
             "A subagent response is ready.".to_string(),
         ),
         crate::sound::SoundEvent::Error => (
-            "crabcode".to_string(),
+            "AI48Code".to_string(),
             "Action failed".to_string(),
             "Something went wrong while processing your request.".to_string(),
         ),
         crate::sound::SoundEvent::Permission => (
-            "crabcode".to_string(),
+            "AI48Code".to_string(),
             "Permission required".to_string(),
             "A tool is requesting permission.".to_string(),
         ),
         crate::sound::SoundEvent::Question => (
-            "crabcode".to_string(),
+            "AI48Code".to_string(),
             "Question".to_string(),
             "The assistant needs your input.".to_string(),
         ),
@@ -509,7 +509,7 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 }
 
 let args = CommandLine.arguments
-let title = args.count > 1 ? args[1] : "🦀 crabcode"
+let title = args.count > 1 ? args[1] : "AI48Code"
 let subtitle = args.count > 2 ? args[2] : ""
 let body = args.count > 3 ? args[3] : "Your assistant response is ready."
 
@@ -539,7 +539,7 @@ content.sound = .default
 
 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.2, repeats: false)
 let request = UNNotificationRequest(
-    identifier: "crabcode-\(UUID().uuidString)",
+    identifier: "ai48code-\(UUID().uuidString)",
     content: content,
     trigger: trigger
 )
@@ -568,8 +568,8 @@ fn macos_notifier_info_plist() -> String {
 <dict>
   <key>CFBundleExecutable</key><string>{MACOS_NOTIFIER_EXECUTABLE}</string>
   <key>CFBundleIdentifier</key><string>{MACOS_NOTIFIER_BUNDLE_ID}</string>
-  <key>CFBundleName</key><string>Crabcode Notifier</string>
-  <key>CFBundleDisplayName</key><string>Crabcode</string>
+  <key>CFBundleName</key><string>AI48Code Notifier</string>
+  <key>CFBundleDisplayName</key><string>AI48Code</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -583,14 +583,11 @@ fn macos_notifier_info_plist() -> String {
 }
 
 #[cfg(target_os = "macos")]
-fn with_crab_title(title: &str) -> String {
+fn with_brand_title(title: &str) -> String {
     if title.trim().is_empty() {
-        return "🦀 crabcode".to_string();
+        return "AI48Code".to_string();
     }
-    if title.starts_with('🦀') {
-        return title.to_string();
-    }
-    format!("🦀 {}", title)
+    title.to_string()
 }
 
 #[cfg(target_os = "macos")]
@@ -616,7 +613,7 @@ $template = "<toast><visual><binding template='ToastText02'><text id='1'>{}</tex
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
 $xml.LoadXml($template)
 $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
-$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('crabcode')
+$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('ai48code')
 $notifier.Show($toast)"#,
         heading, body
     )
@@ -658,10 +655,10 @@ mod tests {
         let (title, subtitle, body) = notification_content(
             crate::sound::SoundEvent::Complete,
             Some("1.2s | 42t/s"),
-            Some("  crabcode\nworkspace  "),
+            Some("  ai48code\nworkspace  "),
         );
 
-        assert_eq!(title, "crabcode | crabcode workspace");
+        assert_eq!(title, "AI48Code | ai48code workspace");
         assert_eq!(subtitle, "Response complete - 1.2s | 42t/s");
         assert_eq!(body, "Your assistant response is ready.");
     }

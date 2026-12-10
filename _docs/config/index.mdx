@@ -1,43 +1,70 @@
 ---
 title: Overview
-description: How crabcode resolves OpenCode-compatible and crabcode-native configuration.
+description: How AI48Code resolves its own standalone configuration.
 ---
 
-# Configure crabcode
+# Configure AI48Code
 
-crabcode is meant to fit into the same config surface you already use for OpenCode. Keep shared team config in `.opencode/`, add `.crabcode/` only when you want terminal-only behavior or a crabcode override.
+AI48Code reads only its own config files. It never loads config, agents, commands, skills, themes, or rules from other tools such as OpenCode (`opencode.json(c)`, `.opencode/`) or Claude Code (`CLAUDE.md`, `.claude/`). The file format stays OpenCode-compatible, so you can copy an existing `opencode.jsonc` into `ai48code.jsonc` and it works.
 
 ## Config resolution
 
-crabcode finds the project root by walking up to the nearest `.git` directory. If no `.git` directory exists, the current directory is the project root.
+AI48Code finds the project root by walking up to the nearest `.git` directory. If no `.git` directory exists, the current directory is the project root.
 
 | Priority | Layer            | Candidate files                                                                                                                                                                                             |
 | -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | OpenCode global  | `~/.config/opencode/opencode.jsonc`, `~/.config/opencode/opencode.json`, `~/.config/opencode.jsonc`, `~/.config/opencode.json`                                                                              |
-| 2        | crabcode global  | `~/.config/crabcode/crabcode.jsonc`, `~/.config/crabcode/crabcode.json`, `~/.config/crabcode.jsonc`, `~/.config/crabcode.json`                                                                              |
-| 3        | OpenCode project | `<project>/.opencode/opencode.jsonc`, `<project>/.opencode/opencode.json`, `<project>/opencode.jsonc`, `<project>/opencode.json`                                                                            |
-| 4        | crabcode project | `<project>/.crabcode/crabcode.jsonc`, `<project>/.crabcode/crabcode.json`, `<project>/.opencode/crabcode.jsonc`, `<project>/.opencode/crabcode.json`, `<project>/crabcode.jsonc`, `<project>/crabcode.json` |
+| 1        | AI48Code global  | `~/.config/ai48code/ai48code.jsonc`, `~/.config/ai48code/ai48code.json`, `~/.config/ai48code.jsonc`, `~/.config/ai48code.json`                       |
+| 2        | AI48Code project | `<project>/.ai48code/ai48code.jsonc`, `<project>/.ai48code/ai48code.json`, `<project>/ai48code.jsonc`, `<project>/ai48code.json`                     |
 
-Higher priority layers override lower priority layers. Object values are deep-merged; `null` removes a value from a lower layer. If more than one candidate exists in the same layer, crabcode stops and asks you to keep only one.
+Higher priority layers override lower priority layers. Object values are deep-merged; `null` removes a value from a lower layer. If more than one candidate exists in the same layer, AI48Code stops and asks you to keep only one.
 
 If `XDG_CONFIG_HOME` is set, replace `~/.config` with `$XDG_CONFIG_HOME` in the global paths.
 
 ## File layout
 
-| Platform | Directory    | Root file 🟰 | Rules | Commands 🔀           | Agents              | Skills 🔀           | MCP / config 🔀            |
-| -------- | ------------ | ------------ | ----- | --------------------- | ------------------- | ------------------- | -------------------------- |
-| OpenCode | `.opencode/` | `AGENTS.md`  | none  | `.opencode/commands/` | `.opencode/agents/` | `.opencode/skills/` | `.opencode/opencode.jsonc` |
-| crabcode | `.crabcode/` | `AGENTS.md`  | none  | `.crabcode/commands/` | `.crabcode/agents/` | `.crabcode/skills/` | `.crabcode/crabcode.jsonc` |
+| Scope   | Config                              | Rules                          | Commands                        | Agents                        | Skills                                              |
+| ------- | ----------------------------------- | ------------------------------ | ------------------------------- | ----------------------------- | --------------------------------------------------- |
+| Global  | `~/.config/ai48code/ai48code.jsonc` | `AGENTS.md` in the config dir  | `~/.config/ai48code/commands/`  | `~/.config/ai48code/agents/`  | `~/.config/ai48code/skills/`, `~/.agents/skills/`   |
+| Project | `.ai48code/ai48code.jsonc`          | `AGENTS.md` (walks up to root) | `.ai48code/commands/`           | `.ai48code/agents/`           | `.ai48code/skills/`, `.agents/skills/`              |
 
-🟰 Same standard across both directories (e.g. `AGENTS.md` at project root). 🔀 Merges contributions from both directories. Same-name entries: crabcode wins.
+Project entries override global entries with the same name. `CLAUDE.md` files are not read; rename them to `AGENTS.md` if you want them loaded.
+
+## Custom OpenAI-compatible providers
+
+Run `/connect` and pick **Custom OpenAI-compatible…** at the top of the list. The form asks for:
+
+- **Provider ID**: lowercase letters, digits, `-` or `_` (for example `my-llm`). It cannot reuse a built-in provider ID.
+- **Display name** (optional).
+- **Base URL**: the API root, usually ending in `/v1` (for example `http://localhost:8000/v1`).
+- **API key** (optional, hidden while typing).
+
+Use Tab/Shift+Tab to move between fields, Enter to advance, Ctrl+S to save, and Esc to cancel. AI48Code writes the provider into the global `~/.config/ai48code/ai48code.jsonc` (existing comments, models, and options are kept) and stores the API key in `~/.local/state/ai48code/auth.json`. Models are discovered from the provider's `/v1/models` endpoint; open `/models` to pick one.
+
+The saved entry looks like this:
+
+```jsonc title="ai48code.jsonc"
+{
+  "provider": {
+    "my-llm": {
+      "name": "My LLM",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://localhost:8000/v1",
+      },
+    },
+  },
+}
+```
+
+If the provider is listed in `disabled_providers` or left out of `enabled_providers`, AI48Code warns you that it stays hidden until you update that list.
 
 ## Example
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "$schema": "https://raw.githubusercontent.com/blankeos/crabcode/main/crabcode.schema.json",
   "model": "openai/gpt-5.2",
-  "theme": "crabcode-orange",
+  "theme": "ai48code-orange",
   "tui": {
     "compactMode": true,
   },
@@ -80,7 +107,7 @@ If `XDG_CONFIG_HOME` is set, replace `~/.config` with `$XDG_CONFIG_HOME` in the 
 
 Use `tui.compactMode` to explicitly control compact mode and its sticky message header:
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "tui": {
     "compactMode": false,
@@ -88,13 +115,13 @@ Use `tui.compactMode` to explicitly control compact mode and its sticky message 
 }
 ```
 
-`compactMode` takes priority over the preference saved by `/compact-mode`. Without a config value, crabcode restores the last `/compact-mode` choice; new installations default to enabled. `compact_mode` is accepted as an alias.
+`compactMode` takes priority over the preference saved by `/compact-mode`. Without a config value, AI48Code restores the last `/compact-mode` choice; new installations default to enabled. `compact_mode` is accepted as an alias.
 
 ## Context compaction
 
-Crabcode applies the OpenCode-compatible `compaction` settings to persisted TUI and ACP sessions. Request-time pruning is also inherited by print mode and subagents:
+AI48Code applies the `compaction` settings to persisted TUI and ACP sessions. Request-time pruning is also inherited by print mode and subagents:
 
-```jsonc title="opencode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "compaction": {
     "auto": true,
@@ -106,15 +133,15 @@ Crabcode applies the OpenCode-compatible `compaction` settings to persisted TUI 
 
 - `auto` defaults to `true`. TUI and ACP sessions check the effective model context window before a request and after a completed turn, then summarize persisted context when the usable window is reached.
 - `prune` defaults to `false`. When enabled, stale tool outputs may be shortened or cleared only in the provider-facing request; persisted session history and rendered tool cards remain intact.
-- `reserved` is an optional token buffer subtracted from the context window. Without an explicit value, Crabcode reserves the smaller of the model output limit and 20,000 tokens.
+- `reserved` is an optional token buffer subtracted from the context window. Without an explicit value, AI48Code reserves the smaller of the model output limit and 20,000 tokens.
 
 Set `compaction` to `false` to disable automatic compaction and request-time tool-output pruning. Manual `/compact` remains available.
 
 ## Permissions
 
-crabcode reads the OpenCode-compatible `permission` field. Rules resolve to `allow`, `ask`, or `deny`, with later matching rules taking precedence.
+AI48Code reads an OpenCode-compatible `permission` field. Rules resolve to `allow`, `ask`, or `deny`, with later matching rules taking precedence.
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "permission": {
     "*": "ask",
@@ -135,7 +162,7 @@ Permission keys can be concrete tool names, wildcard tool patterns like `mcp_*`,
 
 You can also override permissions per agent. Agent rules are merged after global rules, so they win when both match.
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "permission": {
     "bash": "ask",
@@ -153,15 +180,44 @@ You can also override permissions per agent. Agent rules are merged after global
 }
 ```
 
-Plan mode is read-only by default and does not expose `bash`, `write`, or `edit` unless an explicit agent tool policy enables them. The existing safety prompts for sensitive reads, external paths, and repeated identical tool calls remain active by default.
+Plan mode is read-only by default and does not expose `bash`, `write`, or `edit` unless an explicit agent tool policy enables them. The existing safety prompts for sensitive files, external paths, and repeated identical tool calls remain active by default.
+
+### Sensitive files
+
+Reading, writing, or editing a sensitive file asks for approval even inside the workspace. The check also follows symlinks, so an alias like `notes.txt -> .env` is treated as `.env`. Built-in matches:
+
+- `.env`, `.env.*` (except `.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.defaults`), `.envrc`
+- Private keys and certificate stores: `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519`
+- Credential files: `.npmrc`, `.pypirc`, `.netrc`, `_netrc`, `.pgpass`, `.git-credentials`, `.htpasswd`, `credentials.json`, `secrets.{json,yaml,yml,toml}`, `auth.json`, `mcp-auth.json`, `.aws/credentials`, `.kube/config`, `.docker/config.json`
+
+Directory searches with `grep` skip sensitive files entirely, including with `include_ignored` and outside git repositories, and report how many were skipped. Grepping a sensitive file by its exact path asks for approval instead. `glob` and `list` still show sensitive file names, but never their contents.
+
+Explicit `allow` rules win over this prompt. For example, `"edit": "allow"` also permits editing `.env`. Use path patterns to adjust the defaults:
+
+```jsonc title="ai48code.jsonc"
+{
+  "permission": {
+    "read": {
+      ".env.test": "allow",
+      "config/private/*": "ask",
+    },
+    "edit": {
+      "*": "allow",
+      ".env*": "ask",
+    },
+  },
+}
+```
+
+`bash` commands are not inspected for file names, so `cat .env` is not covered. Gate shell access with `bash` rules if that matters.
 
 ## Agents
 
-crabcode builds one runtime agent registry from built-in agents, OpenCode markdown agent files, and JSON config. Built-ins include `build`, `plan`, `explore`, and `general`.
+AI48Code builds one runtime agent registry from built-in agents, markdown agent files, and JSON config. Built-ins include `build`, `plan`, `explore`, and `general`.
 
-Markdown agents live in `.opencode/agents/` or `~/.config/opencode/agents/`. YAML frontmatter configures the agent, and the markdown body becomes that agent's instructions.
+Markdown agents live in `.ai48code/agents/` or `~/.config/ai48code/agents/` (`agent/` also works). YAML frontmatter configures the agent, and the markdown body becomes that agent's instructions.
 
-```md title=".opencode/agents/reviewer.md"
+```md title=".ai48code/agents/reviewer.md"
 ---
 description: Review code without making edits
 mode: subagent
@@ -183,7 +239,7 @@ Review the requested code and return findings with file paths and line numbers.
 
 JSON agents use the same registry and override markdown definitions when names match.
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "agent": {
     "reviewer": {
@@ -213,14 +269,13 @@ Direct `@agent` invocation is available for visible `subagent` and `all` agents.
 
 ## What belongs where
 
-| Need                                      | Put it in                                      |
-| ----------------------------------------- | ---------------------------------------------- |
-| Shared OpenCode-compatible project config | `.opencode/opencode.jsonc`                     |
-| crabcode-only project settings            | `.crabcode/crabcode.jsonc` or `crabcode.jsonc` |
-| Shared slash commands                     | `.opencode/commands/`                          |
-| crabcode-specific command overrides       | `.crabcode/commands/`                          |
-| Personal defaults                         | `~/.config/crabcode/crabcode.jsonc`            |
+| Need                      | Put it in                                      |
+| ------------------------- | ---------------------------------------------- |
+| Project settings          | `.ai48code/ai48code.jsonc` or `ai48code.jsonc` |
+| Project slash commands    | `.ai48code/commands/`                          |
+| Personal defaults         | `~/.config/ai48code/ai48code.jsonc`            |
+| Custom providers          | `/connect` → Custom OpenAI-compatible…         |
 
 See [File Actions config](/config/file-actions) for `fileActions.open`, the default opener and ordered filename/text overrides used by file paths, image placeholders, and binary links, and [Image Attachments](/config/images) for attachment and vision-subagent behavior.
 
-For command syntax, frontmatter, arguments, shell output, and file references, use the [OpenCode commands docs](https://opencode.ai/docs/commands/). crabcode reads the same markdown command format.
+For command syntax, frontmatter, arguments, shell output, and file references, use the [OpenCode commands docs](https://opencode.ai/docs/commands/). AI48Code reads the same markdown command format.

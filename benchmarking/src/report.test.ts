@@ -6,7 +6,7 @@ import { writeMarkdownReport } from './report.ts'
 import type { BenchmarkTask } from './types.ts'
 
 test('markdown report shows task timeout overrides separately from the default timeout', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'crabcode-bench-report-'))
+  const dir = mkdtempSync(join(tmpdir(), 'ai48code-bench-report-'))
   const reportPath = join(dir, 'report.md')
   const tasks: BenchmarkTask[] = [
     {
@@ -25,7 +25,7 @@ test('markdown report shows task timeout overrides separately from the default t
     workspacesRoot: join(dir, 'workspaces'),
     logsRoot: join(dir, 'logs'),
     model: 'openai/gpt-5.5',
-    agents: ['crabcode'],
+    agents: ['ai48code'],
     tasks,
     runs: 1,
     plannedPrompts: 1,

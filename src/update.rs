@@ -18,16 +18,18 @@ pub const UPDATE_CACHE_TTL_SECS: u64 = 24 * 60 * 60;
 const UPDATE_CACHE_FILE: &str = "update_check.json";
 const FETCH_TIMEOUT_SECS: &str = "10";
 
-/// Opt-out: any `CRABCODE_NO_UPDATE_CHECK` value disables the check.
+/// Always disabled for AI48Code: the update feed points at upstream crabcode
+/// releases, which this fork does not publish. `AI48CODE_NO_UPDATE_CHECK` is
+/// still honored for compatibility but no longer required.
 pub fn update_check_disabled() -> bool {
-    std::env::var_os("CRABCODE_NO_UPDATE_CHECK").is_some()
+    true
 }
 
-/// UI-testing preview: `CRABCODE_FORCE_UPDATE_NOTICE` forces the update toast
+/// UI-testing preview: `AI48CODE_FORCE_UPDATE_NOTICE` forces the update toast
 /// without cache/network/version checks. Never auto-upgrades; a click still
-/// runs the normal upgrade flow. `CRABCODE_NO_UPDATE_CHECK` wins when both set.
+/// runs the normal upgrade flow. `AI48CODE_NO_UPDATE_CHECK` wins when both set.
 pub fn force_update_notice() -> bool {
-    std::env::var("CRABCODE_FORCE_UPDATE_NOTICE")
+    std::env::var("AI48CODE_FORCE_UPDATE_NOTICE")
         .map(|v| is_truthy_flag(&v))
         .unwrap_or(false)
 }
@@ -167,7 +169,7 @@ fn is_fresh_at(checked_at: u64, now: u64) -> bool {
 ///
 /// Parses both sides as semver after stripping a leading `v` (so `0.0.13`
 /// beats `0.0.12`, while equal or older releases stay quiet). Tags that are
-/// not semver fall back to inequality — the same eligibility `crabcode
+/// not semver fall back to inequality — the same eligibility `ai48code
 /// upgrade` uses — so unusual tags still surface instead of vanishing.
 pub fn is_newer_version(current: &str, latest: &str) -> bool {
     let current = current.trim().trim_start_matches('v');
@@ -249,7 +251,7 @@ fn fetch_latest_tag_blocking() -> Result<String> {
             "-H",
             "Accept: application/vnd.github+json",
             "-H",
-            "User-Agent: crabcode-update-check",
+            "User-Agent: ai48code-update-check",
             &url,
         ])
         .stdin(Stdio::null())
@@ -431,7 +433,7 @@ mod tests {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<u32>();
 
         rt.block_on(async {
-            spawn_detached_update_worker("crabcode-test-detached", tx, move || {
+            spawn_detached_update_worker("ai48code-test-detached", tx, move || {
                 // Park without touching installers/network. `recv_timeout`
                 // bounds the failure mode: if a refactor accidentally moves
                 // this back to `spawn_blocking`, shutdown blocks ~10s then

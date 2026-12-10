@@ -245,7 +245,7 @@ pub fn paste_image_to_temp_png() -> Result<PathBuf> {
         .context("failed to encode clipboard image as PNG")?;
 
     let mut temp = tempfile::Builder::new()
-        .prefix("crabcode-clipboard-")
+        .prefix("ai48code-clipboard-")
         .suffix(".png")
         .tempfile()
         .context("failed to create clipboard image file")?;
@@ -258,7 +258,7 @@ pub fn paste_image_to_temp_png() -> Result<PathBuf> {
 #[cfg(target_os = "android")]
 pub fn paste_image_to_temp_png() -> Result<PathBuf> {
     let temp = tempfile::Builder::new()
-        .prefix("crabcode-attachment-")
+        .prefix("ai48code-attachment-")
         .suffix(".tmp")
         .tempfile()
         .context("failed to create image picker output file")?;

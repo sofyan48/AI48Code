@@ -39,23 +39,27 @@ impl SkillStore {
             dirs: HashSet::new(),
         };
 
-        let global_opencode = xdg_config_home.join("opencode");
-        let global_crabcode = xdg_config_home.join("crabcode");
+        // Only ai48code-owned dirs plus the vendor-neutral `.agents/skills`
+        // convention are scanned. Other tools' dirs (.claude/, .opencode/,
+        // ~/.config/opencode) are intentionally ignored.
+        let global_ai48code = xdg_config_home.join("ai48code");
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
 
-        // Phase 1: External dirs (.claude/, .agents/) - Claude Code compat
-        // Global
-        for ext_dir in [".claude", ".agents"] {
-            let root = home.join(ext_dir);
-            scan(&mut state, &root, "skills/**/SKILL.md", true);
-        }
-        // Project (walk-up from project_root)
+        // Phase 1: vendor-neutral `.agents/skills` (global, then walk up from project_root)
+        scan(
+            &mut state,
+            &home.join(".agents"),
+            "skills/**/SKILL.md",
+            true,
+        );
         let mut current = project_root.to_path_buf();
         loop {
-            for ext_dir in [".claude", ".agents"] {
-                let root = current.join(ext_dir);
-                scan(&mut state, &root, "skills/**/SKILL.md", true);
-            }
+            scan(
+                &mut state,
+                &current.join(".agents"),
+                "skills/**/SKILL.md",
+                true,
+            );
             if let Some(parent) = current.parent().map(|p| p.to_path_buf()) {
                 if parent == current {
                     break;
@@ -66,21 +70,10 @@ impl SkillStore {
             }
         }
 
-        // Phase 2: OpenCode native dirs (.opencode/skills/, .opencode/skill/)
-        for dir in [&global_opencode, &global_crabcode] {
-            scan(&mut state, dir, "{skill,skills}/**/SKILL.md", false);
+        // Phase 2: ai48code global and project dirs
+        for dir in [global_ai48code, project_root.join(".ai48code")] {
+            scan(&mut state, &dir, "{skill,skills}/**/SKILL.md", false);
         }
-
-        // Phase 3: Project .opencode/ and .crabcode/
-        for proj_dir in [
-            project_root.join(".opencode"),
-            project_root.join(".crabcode"),
-        ] {
-            scan(&mut state, &proj_dir, "{skill,skills}/**/SKILL.md", false);
-        }
-
-        // Phase 4: Config skills.paths (read from crabcode config later)
-        // For now, discover from .opencode + .crabcode only
 
         // Parse all discovered SKILL.md files
         let mut skills: HashMap<String, SkillInfo> = HashMap::new();

@@ -339,7 +339,7 @@ export function MessageMarkerRail(props: {
                     >
                       <Show when={marker.role === "assistant"}>
                         <div class="mb-1 text-[0.68rem] font-medium tracking-[0.06em] text-white/50">
-                          Crabcode
+                          AI48Code
                         </div>
                       </Show>
                       <span

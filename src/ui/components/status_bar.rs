@@ -89,13 +89,13 @@ mod tests {
     fn test_status_bar_creation() {
         let status_bar = StatusBar::new(
             "0.1.0".to_string(),
-            "/home/user/projects/crabcode".to_string(),
+            "/home/user/projects/ai48code".to_string(),
             Some("main".to_string()),
             "PLAN".to_string(),
             "nano-gpt".to_string(),
         );
         assert_eq!(status_bar.version, "0.1.0");
-        assert_eq!(status_bar.cwd, "/home/user/projects/crabcode");
+        assert_eq!(status_bar.cwd, "/home/user/projects/ai48code");
         assert_eq!(status_bar.branch, Some("main".to_string()));
         assert_eq!(status_bar.agent, "PLAN");
         assert_eq!(status_bar.model, "nano-gpt");
@@ -105,7 +105,7 @@ mod tests {
     fn test_status_bar_no_branch() {
         let status_bar = StatusBar::new(
             "0.1.0".to_string(),
-            "/home/user/projects/crabcode".to_string(),
+            "/home/user/projects/ai48code".to_string(),
             None,
             "BUILD".to_string(),
             "z-ai".to_string(),
@@ -119,7 +119,7 @@ mod tests {
     fn test_status_bar_empty_branch() {
         let status_bar = StatusBar::new(
             "0.1.0".to_string(),
-            "/home/user/projects/crabcode".to_string(),
+            "/home/user/projects/ai48code".to_string(),
             None,
             "PLAN".to_string(),
             "nano-gpt".to_string(),

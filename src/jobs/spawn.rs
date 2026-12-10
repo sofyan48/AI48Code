@@ -17,7 +17,7 @@ pub struct SpawnDetachedOpts<'a> {
     pub session_id: Option<String>,
 }
 
-/// Spawn a detached background job that survives crabcode exit.
+/// Spawn a detached background job that survives ai48code exit.
 ///
 /// Unix: `/bin/sh -c command` in its own session/process group (no controlling
 /// terminal), stdin → /dev/null, stdout/stderr → output.log.

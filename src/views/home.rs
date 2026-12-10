@@ -13,8 +13,8 @@ use crate::ui::components::input::Input;
 use crate::ui::components::status_bar::StatusBar;
 use crate::views::chat::{btw_panel_height, chat_input_height, render_btw_panel};
 
-const LOGO: &str = include_str!("../../crabcode-logo.txt");
-const MASCOT: &str = include_str!("../../mascot.txt");
+const LOGO: &str = include_str!("../../ai48code-logo.txt");
+const LOGO_HEIGHT: u16 = 3;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct McpSummary {
@@ -49,7 +49,6 @@ pub struct HomeState {
 }
 
 const PHASE_DURATIONS: [u32; 5] = [14, 7, 7, 7, 14];
-const PHASE_FRAMES: [usize; 5] = [0, 1, 0, 1, 0];
 
 impl HomeState {
     pub fn new() -> Self {
@@ -66,10 +65,6 @@ impl HomeState {
             self.phase = (self.phase + 1) % PHASE_DURATIONS.len() as u8;
         }
     }
-
-    pub fn frame(&self) -> usize {
-        PHASE_FRAMES[self.phase as usize]
-    }
 }
 
 pub fn init_home() -> HomeState {
@@ -79,7 +74,7 @@ pub fn init_home() -> HomeState {
 pub fn render_home(
     f: &mut Frame,
     input: &mut Input,
-    home_state: &HomeState,
+    _home_state: &HomeState,
     version: String,
     cwd: String,
     branch: Option<String>,
@@ -122,25 +117,14 @@ pub fn render_home(
         )
         .split(main_chunks[0]);
 
-    let is_wide = size.width >= 80;
-    let logo_area_height = if is_wide { 7 } else { 7 };
-
     let logo_chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Min(0),
-            Constraint::Length(logo_area_height),
+            Constraint::Length(LOGO_HEIGHT),
             Constraint::Min(0),
         ])
         .split(home_chunks[0]);
-
-    let mascot_frame = MASCOT
-        .trim_end()
-        .split("\n\n")
-        .nth(home_state.frame())
-        .or_else(|| MASCOT.trim_end().split("\n\n").next())
-        .unwrap_or("");
-    let mascot_raw: Vec<&str> = mascot_frame.lines().filter(|l| !l.is_empty()).collect();
 
     let logo_raw: Vec<&str> = LOGO.lines().filter(|l| !l.is_empty()).collect();
     let logo_width = logo_raw
@@ -168,78 +152,8 @@ pub fn render_home(
             )
         })
         .collect();
-
-    if is_wide {
-        let stack = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([
-                Constraint::Length(3),
-                Constraint::Length(1),
-                Constraint::Length(3),
-            ])
-            .split(logo_chunks[1]);
-
-        let max_mascot_width = mascot_raw
-            .iter()
-            .map(|l| UnicodeWidthStr::width(*l))
-            .max()
-            .unwrap_or(0);
-        let left_pad = ((stack[0].width as usize).saturating_sub(max_mascot_width)) / 2;
-        let padding = " ".repeat(left_pad);
-
-        let mascot_lines: Vec<Line> = mascot_raw
-            .iter()
-            .map(|line| {
-                let padded = format!("{}{}", padding, line);
-                Line::styled(
-                    padded,
-                    Style::default()
-                        .fg(colors.primary)
-                        .add_modifier(Modifier::BOLD),
-                )
-            })
-            .collect();
-        let mascot = Paragraph::new(Text::from(mascot_lines));
-        let logo = Paragraph::new(Text::from(logo_lines)).alignment(Alignment::Center);
-
-        f.render_widget(mascot, stack[0]);
-        f.render_widget(logo, stack[2]);
-    } else {
-        let stack = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([
-                Constraint::Length(3),
-                Constraint::Length(1),
-                Constraint::Length(3),
-            ])
-            .split(logo_chunks[1]);
-
-        let max_mascot_width = mascot_raw
-            .iter()
-            .map(|l| UnicodeWidthStr::width(*l))
-            .max()
-            .unwrap_or(0);
-        let left_pad = ((stack[0].width as usize).saturating_sub(max_mascot_width)) / 2;
-        let padding = " ".repeat(left_pad);
-
-        let mascot_lines: Vec<Line> = mascot_raw
-            .iter()
-            .map(|line| {
-                let padded = format!("{}{}", padding, line);
-                Line::styled(
-                    padded,
-                    Style::default()
-                        .fg(colors.primary)
-                        .add_modifier(Modifier::BOLD),
-                )
-            })
-            .collect();
-        let mascot = Paragraph::new(Text::from(mascot_lines));
-        let logo = Paragraph::new(Text::from(logo_lines)).alignment(Alignment::Center);
-
-        f.render_widget(mascot, stack[0]);
-        f.render_widget(logo, stack[2]);
-    }
+    let logo = Paragraph::new(Text::from(logo_lines)).alignment(Alignment::Center);
+    f.render_widget(logo, logo_chunks[1]);
     input.render(
         f,
         home_chunks[2],

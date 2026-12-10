@@ -779,8 +779,8 @@ impl Discovery {
         disabled_providers: std::collections::BTreeSet<String>,
         enabled_providers: std::collections::BTreeSet<String>,
     ) -> Result<Self> {
-        if cfg!(test) || env::var("CRABCODE_TEST_MODE").is_ok() {
-            let cache_dir = PathBuf::from("/tmp/crabcode_test_cache");
+        if cfg!(test) || env::var("AI48CODE_TEST_MODE").is_ok() {
+            let cache_dir = PathBuf::from("/tmp/ai48code_test_cache");
             fs::create_dir_all(&cache_dir).context("Failed to create test cache directory")?;
 
             let cache_path = cache_dir.join("models_dev_cache.json");
@@ -951,7 +951,7 @@ impl Discovery {
                 let _ = self.save_to_cache(&providers);
             }
             providers
-        } else if cfg!(test) || env::var("CRABCODE_TEST_MODE").is_ok() {
+        } else if cfg!(test) || env::var("AI48CODE_TEST_MODE").is_ok() {
             // In test mode, avoid hard network dependency so unit tests are reliable.
             match self.fetch_from_api().await {
                 Ok(providers) => {
@@ -1377,7 +1377,7 @@ impl Discovery {
 
     #[cfg(test)]
     pub fn cleanup_test() -> Result<()> {
-        let cache_path = PathBuf::from("/tmp/crabcode_test_cache/models_dev_cache.json");
+        let cache_path = PathBuf::from("/tmp/ai48code_test_cache/models_dev_cache.json");
         if cache_path.exists() {
             fs::remove_file(&cache_path).context("Failed to remove test cache file")?;
         }
@@ -1450,7 +1450,7 @@ mod tests {
             .expect("system clock")
             .as_nanos();
         PathBuf::from(format!(
-            "/tmp/crabcode_test_cache/{}_{}_{}.json",
+            "/tmp/ai48code_test_cache/{}_{}_{}.json",
             name,
             std::process::id(),
             nanos

@@ -648,7 +648,7 @@ fn toast_needs_auth(name: &str) {
     }
     crate::push_toast(crate::toast::Toast::new(
         format!(
-            "MCP \"{name}\" needs authentication. /mcp, enter, Reauthenticate — or: crabcode mcp auth {name}"
+            "MCP \"{name}\" needs authentication. /mcp, enter, Reauthenticate — or: ai48code mcp auth {name}"
         ),
         crate::toast::ToastLevel::Warning,
         Some(Duration::from_secs(8)),

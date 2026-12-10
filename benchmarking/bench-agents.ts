@@ -1,4 +1,4 @@
-// Benchmark for comparing crabcode, opencode, codex, and grok-build on tiny agent tasks.
+// Benchmark for comparing ai48code, opencode, codex, and grok-build on tiny agent tasks.
 // Run via: `just bench-agents`
 
 // @ts-nocheck
@@ -247,7 +247,7 @@ async function runBenchmark(
   try {
     writeFixture(workspace, task)
 
-    writeFileSync(join(workspace, 'crabcode.jsonc'), JSON.stringify({ model }, null, 2) + '\n')
+    writeFileSync(join(workspace, 'ai48code.jsonc'), JSON.stringify({ model }, null, 2) + '\n')
 
     printRunStart(runNumber, totalRuns, agent, task.id, workspace, model)
 
@@ -468,7 +468,7 @@ function printPaths() {
   }
   console.log('')
   console.log('Notes')
-  console.log('  Auto-approve: crabcode --dangerously-skip-permissions; opencode/codex sandbox flags; grok-build --always-approve.')
+  console.log('  Auto-approve: ai48code --dangerously-skip-permissions; opencode/codex sandbox flags; grok-build --always-approve.')
   console.log('  Site-fetch tasks use a per-run 127.0.0.1 static server; they do not hit the public internet.')
   console.log('  OpenAI model ids may fail on grok-build — use an xAI model or drop grok-build from --agents.')
   if (!keep) {

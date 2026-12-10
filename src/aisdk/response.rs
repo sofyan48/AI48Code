@@ -1420,7 +1420,7 @@ impl DoomLoopTracker {
 }
 
 /// Grok Build tags these `SyntheticReason::SystemReminder` so pruning and
-/// the pager skip them as real user turns. Crabcode keeps the same
+/// the pager skip them as real user turns. AI48Code keeps the same
 /// `<system_reminder>` user-role wire shape and recognizes it by prefix.
 fn is_injected_system_reminder(message: &Message) -> bool {
     matches!(

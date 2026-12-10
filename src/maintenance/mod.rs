@@ -107,14 +107,14 @@ pub fn run_lazy_once() {
     }
     // Best-effort background GC — must not block UI/CLI list on FS deletes.
     std::thread::Builder::new()
-        .name("crabcode-maintenance".into())
+        .name("ai48code-maintenance".into())
         .spawn(|| {
             Maintenance::with_defaults().run_lazy();
         })
         .ok();
 }
 
-/// CLI: `crabcode maintenance run [--only …] [--dry-run]`
+/// CLI: `ai48code maintenance run [--only …] [--dry-run]`
 pub fn cli_run(only: Option<String>, dry_run: bool) -> Result<()> {
     let m = Maintenance::with_defaults();
     let report = m.run(&RunOpts { dry_run, only })?;
@@ -128,7 +128,7 @@ pub fn cli_run(only: Option<String>, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
-/// CLI: `crabcode maintenance list`
+/// CLI: `ai48code maintenance list`
 pub fn cli_list() -> Result<()> {
     let m = Maintenance::with_defaults();
     for (id, desc, auto) in m.list() {

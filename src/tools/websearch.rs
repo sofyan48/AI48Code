@@ -35,7 +35,7 @@ const DEFAULT_NUM_RESULTS: i64 = 8;
 const MAX_NUM_RESULTS: i64 = 20;
 const DEFAULT_CONTEXT_MAX_CHARS: i64 = 10_000;
 const MAX_CONTEXT_MAX_CHARS: i64 = 50_000;
-const USER_AGENT_VALUE: &str = "crabcode/0.1";
+const USER_AGENT_VALUE: &str = "ai48code/0.1";
 const NO_RESULTS: &str = "No search results found. Please try a different query.";
 
 impl WebsearchTool {

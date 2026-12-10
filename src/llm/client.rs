@@ -2875,6 +2875,8 @@ fn openai_oauth_model_uses_responses_lite(model: &str) -> bool {
     .any(|lite_model| model == *lite_model || model.starts_with(&format!("{lite_model}-")))
 }
 
+// Wire identifier kept as "crabcode" after the AI48Code rebrand: providers may
+// recognize this client ID, so changing it could break OAuth sign-in.
 fn openai_oauth_default_originator(use_responses_lite: bool) -> &'static str {
     if use_responses_lite {
         "codex_cli_rs"
@@ -3699,7 +3701,7 @@ mod tests {
     fn text_only_model_with_vlm_agent_configured_shows_paths_in_hint() {
         let mut user_message = crate::session::types::Message::user("what is this?");
         user_message.local_image_paths =
-            vec!["/var/folders/tq/crabcode-clipboard-3vCHpv.png".to_string()];
+            vec!["/var/folders/tq/ai48code-clipboard-3vCHpv.png".to_string()];
 
         let messages = convert_messages_for_model(&[user_message], false, true);
 
@@ -3708,7 +3710,7 @@ mod tests {
             AisdkMessage::User(message) => {
                 assert!(message.images.is_empty());
                 assert!(message.content.contains("what is this?"));
-                assert!(message.content.contains("crabcode-clipboard-3vCHpv.png"));
+                assert!(message.content.contains("ai48code-clipboard-3vCHpv.png"));
                 assert!(message.content.contains("subagent_type: \"vlm-agent\""));
                 assert!(message
                     .content
@@ -3733,7 +3735,7 @@ mod tests {
             "[Image #1]\n\n<image_description source=\"vlm-agent\">\nPermission denied - path outside working directory\n</image_description>\nwhat is this?",
         );
         user_message.local_image_paths =
-            vec!["/var/folders/tq/crabcode-clipboard-gYi30o.png".to_string()];
+            vec!["/var/folders/tq/ai48code-clipboard-gYi30o.png".to_string()];
 
         let messages = convert_messages_for_model(&[user_message], false, true);
 
@@ -3742,7 +3744,7 @@ mod tests {
             AisdkMessage::User(message) => {
                 assert!(message.content.contains("[Image #1]"));
                 assert!(message.content.contains("what is this?"));
-                assert!(message.content.contains("crabcode-clipboard-gYi30o.png"));
+                assert!(message.content.contains("ai48code-clipboard-gYi30o.png"));
                 assert!(message.content.contains("subagent_type: \"vlm-agent\""));
                 assert!(!message.content.contains("<image_description"));
                 assert!(!message.content.contains("Permission denied"));
@@ -4128,7 +4130,7 @@ mod tests {
         })));
         assert!(!super::hosted_search_args_are_hollow(&serde_json::json!({
             "type": "search",
-            "query": "crabcode",
+            "query": "ai48code",
             "sources": []
         })));
         // Local exploration tool args must never look hollow.

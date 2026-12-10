@@ -1,12 +1,12 @@
 # Defaults
 
-This folder contains copy/paste templates for Crabcode.
+This folder contains copy/paste templates for AI48Code.
 
 Config:
 
-- `defaults/crabcode.jsonc` (recommended starting point)
+- `defaults/ai48code.jsonc` (recommended starting point)
 
 Common install locations:
 
-- Global: `~/.config/crabcode/crabcode.jsonc`
-- Project: `<repo>/.crabcode/crabcode.jsonc`
+- Global: `~/.config/ai48code/ai48code.jsonc`
+- Project: `<repo>/.ai48code/ai48code.jsonc`

@@ -7,7 +7,7 @@ description: "Generate or edit raster images by delegating to the user-installed
 
 Generates or edits raster images for the current project by delegating to the official OpenAI Codex CLI via `codex exec`.
 
-This skill is intentionally a subprocess bridge. Crabcode must not access Codex credentials directly, copy Codex auth headers, read `~/.codex/auth.json`, or call private Codex/ChatGPT backend endpoints itself.
+This skill is intentionally a subprocess bridge. AI48Code must not access Codex credentials directly, copy Codex auth headers, read `~/.codex/auth.json`, or call private Codex/ChatGPT backend endpoints itself.
 
 ## Top-level mode
 
@@ -35,7 +35,7 @@ Do not suggest `OPENAI_API_KEY` for this skill. Do not try to inspect or repair 
 
 ## When to use
 
-Use this skill when the user asks Crabcode to create, edit, transform, or derive bitmap assets, including:
+Use this skill when the user asks AI48Code to create, edit, transform, or derive bitmap assets, including:
 
 - website or app hero images
 - product mockups
@@ -62,7 +62,7 @@ Do not use this skill when the task is better solved by:
 - Always use the installed `codex` CLI as the actor that talks to OpenAI.
 - Never read `~/.codex/auth.json` or any Codex token store.
 - Never spoof Codex headers, user agents, account IDs, or private endpoints.
-- Never call `https://chatgpt.com/backend-api/codex` directly from Crabcode.
+- Never call `https://chatgpt.com/backend-api/codex` directly from AI48Code.
 - Never use `--dangerously-bypass-approvals-and-sandbox` by default.
 - Prefer `--skip-git-repo-check` because image output may be requested from temporary or asset folders.
 - Keep the delegated prompt tightly scoped to image generation/editing and saving the output file.

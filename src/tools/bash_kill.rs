@@ -29,7 +29,7 @@ impl ToolHandler for BashKillTool {
             id: "bash_kill".to_string(),
             description: "Kill a background bash job previously started with bash \
 mode=\"background\". Prefer this over killing via shell when you have a task_id. \
-Background jobs survive crabcode quit — humans can also stop them with `crabcode jobs stop <id>`."
+Background jobs survive ai48code quit — humans can also stop them with `ai48code jobs stop <id>`."
                 .to_string(),
             parameters: vec![ParameterSchema {
                 name: "task_id".to_string(),

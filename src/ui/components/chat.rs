@@ -8924,7 +8924,7 @@ mod tests {
         let content = serde_json::json!({
             "name": "read",
             "status": "ok",
-            "args": { "file_path": "/Users/carlo/Desktop/Projects/crabcode/AGENTS.md" },
+            "args": { "file_path": "/Users/carlo/Desktop/Projects/ai48code/AGENTS.md" },
             "output_preview": "00001| # Agent Context\n00002| More content",
         })
         .to_string();
@@ -8972,8 +8972,8 @@ mod tests {
             serde_json::json!({
                 "name": "read",
                 "status": "ok",
-                "args": { "file_path": "/Users/carlo/Desktop/Projects/crabcode/README.md" },
-                "output_preview": "00001| # CrabCode",
+                "args": { "file_path": "/Users/carlo/Desktop/Projects/ai48code/README.md" },
+                "output_preview": "00001| # AI48Code",
             })
             .to_string(),
         ));
@@ -9085,7 +9085,7 @@ mod tests {
             "name": "edit",
             "status": "ok",
             "args": {
-                "file_path": "/Users/carlo/Desktop/Projects/crabcode/README.md",
+                "file_path": "/Users/carlo/Desktop/Projects/ai48code/README.md",
                 "old_string": "alpha\nbeta\nomega",
                 "new_string": "alpha\nbravo\nomega",
             },

@@ -13,7 +13,7 @@ export type DiffFile = NonNullable<ReturnType<GitViewerController["status"]>>["d
 
 let highlighterReady: Promise<void> | null = null
 
-/** Keep Crabcode's chrome while leaving Pierre's responsive code grid intact. */
+/** Keep AI48Code's chrome while leaving Pierre's responsive code grid intact. */
 function pierreChromeCss(opts: { compact?: boolean; wrap?: boolean }): string {
   return `
     :host {

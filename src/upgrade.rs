@@ -7,10 +7,10 @@ use std::process::{Command, Stdio};
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 
-pub(crate) const GITHUB_REPO: &str = "Blankeos/crabcode";
-const BREW_FORMULA: &str = "blankeos/tap/crabcode";
-const NPM_PACKAGE: &str = "crabcode";
-const BINARY_NAME: &str = "crabcode";
+pub(crate) const GITHUB_REPO: &str = "Blankeos/ai48code";
+const BREW_FORMULA: &str = "blankeos/tap/ai48code";
+const NPM_PACKAGE: &str = "ai48code";
+const BINARY_NAME: &str = "ai48code";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum JsPackageManager {
@@ -97,7 +97,18 @@ pub(crate) fn current_version() -> String {
 /// stdout/stderr are captured (so package-manager output never redraws over
 /// the active terminal), and helpers get no-input env. Returns the target
 /// version. Errors carry the failing command plus the tail of its output.
+/// AI48Code has no published release channel. The package names and GitHub
+/// repo this module targets belong to upstream crabcode (or to nobody), so a
+/// self-upgrade would install someone else's package. Refuse instead.
+fn self_upgrade_unavailable() -> Result<()> {
+    bail!(
+        "self-upgrade is not available for AI48Code (no published release channel). \
+         Rebuild from source instead: `cargo install --path . --locked` in your AI48Code checkout."
+    )
+}
+
 pub(crate) fn upgrade_noninteractive(target: Option<&str>) -> Result<String> {
+    self_upgrade_unavailable()?;
     let current = current_version();
     let method = detect_install_method()?;
     let check = resolve_target_version(&current, target)?;
@@ -108,8 +119,9 @@ pub(crate) fn upgrade_noninteractive(target: Option<&str>) -> Result<String> {
     Ok(check.target)
 }
 
-/// Upgrade crabcode to the latest release, or to a specific target version.
+/// Upgrade ai48code to the latest release, or to a specific target version.
 pub fn upgrade(target: Option<&str>) -> Result<()> {
+    self_upgrade_unavailable()?;
     let current = env!("CARGO_PKG_VERSION").to_string();
     let method = detect_install_method()?;
     let exe = resolve_install_path()?;
@@ -133,7 +145,7 @@ pub fn upgrade(target: Option<&str>) -> Result<()> {
     run_method_upgrade(&method, &check.target)?;
 
     println!(
-        "✓ Upgrade complete. Restart crabcode to use {}.",
+        "✓ Upgrade complete. Restart ai48code to use {}.",
         display_version(&check.target)
     );
     Ok(())
@@ -180,7 +192,7 @@ fn fetch_latest_tag() -> Result<String> {
             "-H",
             "Accept: application/vnd.github+json",
             "-H",
-            "User-Agent: crabcode-upgrade",
+            "User-Agent: ai48code-upgrade",
             &url,
         ])
         .stdin(Stdio::null())
@@ -558,7 +570,7 @@ fn upgrade_install_script_captured(target_version: &str) -> Result<()> {
         // install. Both the per-app var and the generic dist override are
         // set; unknown installer versions ignore unknown env harmlessly.
         if let Some(prefix) = load_shell_install_receipt().and_then(|r| r.reinstall_prefix()) {
-            cmd.env("CRABCODE_INSTALL_DIR", &prefix);
+            cmd.env("AI48CODE_INSTALL_DIR", &prefix);
             cmd.env("CARGO_DIST_FORCE_INSTALL_DIR", &prefix);
         }
         let output = cmd.output().context("installer failed to run")?;
@@ -1018,14 +1030,14 @@ fn shell_receipt_dirs() -> Vec<PathBuf> {
     // Check both (deduplicated) so upgrades work regardless of installer age.
     if let Some(xdg) = env::var_os("XDG_CONFIG_HOME") {
         if !xdg.is_empty() {
-            let dir = PathBuf::from(xdg).join("crabcode");
+            let dir = PathBuf::from(xdg).join("ai48code");
             if !dirs.contains(&dir) {
                 dirs.push(dir);
             }
         }
     }
     if let Some(home) = home_dir() {
-        let dir = home.join(".config").join("crabcode");
+        let dir = home.join(".config").join("ai48code");
         if !dirs.contains(&dir) {
             dirs.push(dir);
         }
@@ -1035,7 +1047,7 @@ fn shell_receipt_dirs() -> Vec<PathBuf> {
     {
         if let Some(local) = env::var_os("LOCALAPPDATA") {
             if !local.is_empty() {
-                let dir = PathBuf::from(local).join("crabcode");
+                let dir = PathBuf::from(local).join("ai48code");
                 if !dirs.contains(&dir) {
                     dirs.push(dir);
                 }
@@ -1130,7 +1142,7 @@ mod tests {
     #[test]
     fn detects_npm_node_modules_path_with_single_owner() {
         let path = PathBuf::from(
-            "/Users/me/.local/share/fnm/node-versions/v22/installation/lib/node_modules/crabcode/bin/crabcode",
+            "/Users/me/.local/share/fnm/node-versions/v22/installation/lib/node_modules/ai48code/bin/ai48code",
         );
         // Generic node_modules + exactly one global-list owner => that manager.
         let method = detect_with(
@@ -1156,7 +1168,7 @@ mod tests {
     #[test]
     fn generic_node_modules_without_single_owner_fails_safe() {
         let path = PathBuf::from(
-            "/Users/me/.local/share/fnm/node-versions/v22/installation/lib/node_modules/crabcode/bin/crabcode",
+            "/Users/me/.local/share/fnm/node-versions/v22/installation/lib/node_modules/ai48code/bin/ai48code",
         );
         // No owner (fresh env) => Unknown, never guess an available manager.
         let none = detect_with(&path, &fake_cargo_bin(), None, false, false, None, false);
@@ -1174,7 +1186,7 @@ mod tests {
     #[test]
     fn detects_bun_path_by_marker_without_global_probe() {
         let path =
-            PathBuf::from("/Users/me/.bun/install/global/node_modules/crabcode/bin/crabcode");
+            PathBuf::from("/Users/me/.bun/install/global/node_modules/ai48code/bin/ai48code");
         // Bun path marker is authoritative even when the ownership probe is
         // unavailable (e.g. `bun` not on PATH in this env).
         let method = detect_with(&path, &fake_cargo_bin(), None, false, false, None, false);
@@ -1189,7 +1201,7 @@ mod tests {
     #[test]
     fn cargo_bin_with_cargo_claim_only_is_cargo() {
         let cargo_bin = fake_cargo_bin();
-        let path = cargo_bin.join("crabcode");
+        let path = cargo_bin.join("ai48code");
         let method = detect_with(&path, &cargo_bin, None, true, false, None, false);
         assert!(matches!(method, InstallMethod::Cargo { .. }), "{method:?}");
     }
@@ -1199,7 +1211,7 @@ mod tests {
         // cargo-dist shell installer defaults to $CARGO_HOME/bin: receipt
         // present + cargo silent must NOT be misclassified as Cargo.
         let cargo_bin = fake_cargo_bin();
-        let path = cargo_bin.join("crabcode");
+        let path = cargo_bin.join("ai48code");
         let receipt = shell_receipt_for("/Users/me/.cargo");
         assert!(receipt.claims_path(&path));
         let method = detect_with(&path, &cargo_bin, Some(receipt), false, false, None, false);
@@ -1209,7 +1221,7 @@ mod tests {
     #[test]
     fn cargo_bin_with_neither_or_both_claims_is_unknown() {
         let cargo_bin = fake_cargo_bin();
-        let path = cargo_bin.join("crabcode");
+        let path = cargo_bin.join("ai48code");
         // Neither signal (unmanaged copy) => fail safe.
         let neither = detect_with(&path, &cargo_bin, None, false, false, None, false);
         assert!(
@@ -1227,7 +1239,7 @@ mod tests {
         // Custom CARGO_HOME must use the same receipt-vs-cargo rule, not a
         // hardcoded ~/.cargo/bin prefix.
         let cargo_bin = PathBuf::from("/custom/cargo/bin");
-        let path = cargo_bin.join("crabcode");
+        let path = cargo_bin.join("ai48code");
         let receipt = shell_receipt_for("/custom/cargo");
         assert!(receipt.claims_path(&path));
         let shell = detect_with(&path, &cargo_bin, Some(receipt), false, false, None, false);
@@ -1238,7 +1250,7 @@ mod tests {
 
     #[test]
     fn receipt_must_own_binary_and_prefix_to_claim() {
-        let path = PathBuf::from("/Users/me/.cargo/bin/crabcode");
+        let path = PathBuf::from("/Users/me/.cargo/bin/ai48code");
         let mut receipt = shell_receipt_for("/Users/me/.cargo");
         assert!(receipt.claims_path(&path));
         // Wrong binary name => no claim.
@@ -1274,7 +1286,7 @@ mod tests {
     fn ambiguous_path_prefers_strict_js_owner_over_guess() {
         // Non-node_modules path with a global-list hit but no single owner
         // must fail safe instead of upgrading via an unrelated manager.
-        let path = PathBuf::from("/usr/local/bin/crabcode");
+        let path = PathBuf::from("/usr/local/bin/ai48code");
         let ambiguous = detect_with(&path, &fake_cargo_bin(), None, false, false, None, true);
         assert!(
             matches!(ambiguous, InstallMethod::Unknown { .. }),
@@ -1302,14 +1314,14 @@ mod tests {
 
     #[test]
     fn detects_install_script_path() {
-        let path = PathBuf::from("/Users/me/.local/bin/crabcode");
+        let path = PathBuf::from("/Users/me/.local/bin/ai48code");
         let method = detect_with(&path, &fake_cargo_bin(), None, false, false, None, false);
         assert_eq!(method, InstallMethod::InstallScript);
     }
 
     #[test]
     fn detects_homebrew_cellar_path() {
-        let path = PathBuf::from("/opt/homebrew/Cellar/crabcode/0.0.10/bin/crabcode");
+        let path = PathBuf::from("/opt/homebrew/Cellar/ai48code/0.0.10/bin/ai48code");
         let method = detect_with(&path, &fake_cargo_bin(), None, false, false, None, false);
         assert_eq!(method, InstallMethod::Homebrew);
     }
@@ -1328,11 +1340,13 @@ mod tests {
     }
 
     #[test]
-    fn noninteractive_upgrade_is_noop_when_already_current() {
-        // Explicit same-version target never touches the network or installers.
+    fn self_upgrade_is_refused_without_a_release_channel() {
+        // Must fail before detecting install methods or touching any installer.
         let current = current_version();
-        let target = upgrade_noninteractive(Some(&current)).unwrap();
-        assert_eq!(target, current.trim().trim_start_matches('v'));
+        let err = upgrade_noninteractive(Some(&current)).unwrap_err();
+        assert!(format!("{err:#}").contains("not available for AI48Code"));
+        let err = upgrade(None).unwrap_err();
+        assert!(format!("{err:#}").contains("cargo install --path ."));
     }
 
     #[test]
@@ -1351,7 +1365,7 @@ mod tests {
 
     #[test]
     fn unknown_method_help_names_alternatives() {
-        let help = unknown_method_help(Path::new("/tmp/odd-place/crabcode"));
+        let help = unknown_method_help(Path::new("/tmp/odd-place/ai48code"));
         assert!(help.contains("could not determine install method"));
         assert!(help.contains("brew install"));
         assert!(help.contains("npm install -g"));

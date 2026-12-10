@@ -59,12 +59,12 @@ impl AuthDAO {
     }
 
     fn test_mode() -> bool {
-        cfg!(test) || env::var("CRABCODE_TEST_MODE").is_ok()
+        cfg!(test) || env::var("AI48CODE_TEST_MODE").is_ok()
     }
 
     fn auth_path() -> PathBuf {
         if Self::test_mode() {
-            PathBuf::from("/tmp/crabcode_test_data").join("auth.json")
+            PathBuf::from("/tmp/ai48code_test_data").join("auth.json")
         } else {
             let data_dir = get_data_dir();
             data_dir.join("auth.json")
@@ -73,11 +73,11 @@ impl AuthDAO {
 
     fn legacy_api_keys_path() -> PathBuf {
         if Self::test_mode() {
-            PathBuf::from("/tmp/crabcode_test_api_keys.json")
+            PathBuf::from("/tmp/ai48code_test_api_keys.json")
         } else {
             dirs::config_dir()
                 .unwrap_or_else(|| PathBuf::from("."))
-                .join("crabcode")
+                .join("ai48code")
                 .join("api_keys.json")
         }
     }

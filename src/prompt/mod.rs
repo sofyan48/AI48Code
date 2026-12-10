@@ -68,7 +68,7 @@ pub(crate) fn refresh_skill_guidance<'a>(
 
 const WORKSPACE_DISCOVERY_GUIDANCE: &str = r#"Workspace discovery:
 - Use the supplied working directory and instructions; do not run pwd or re-read instruction files merely to rediscover context already provided.
-- Project/global instruction files found by Crabcode are included below as 'Instructions from: <path>'. An absent section is not a reason to scan other projects.
+- Project/global instruction files found by AI48Code are included below as 'Instructions from: <path>'. An absent section is not a reason to scan other projects.
 - Never recursively search parent or sibling directories for instruction files (for example, find .. -name AGENTS.md). This applies to primary agents and subagents alike.
 - If nested instructions are relevant, check exact AGENTS.md/CLAUDE.md paths along the target files' directory ancestry, not unrelated directory trees.
 - Keep discovery scoped to the task's project and relevant paths. Prefer glob/grep/list/read over shell find when available; respect ignore rules and avoid repeating identical searches.
@@ -330,7 +330,7 @@ Your output will be displayed on a command line interface. Your responses should
     }
 
     fn get_codex_prompt(&self) -> String {
-        r#"You are Codex, based on GPT-5. You are running as a coding agent in Crabcode on the user's computer.
+        r#"You are Codex, based on GPT-5. You are running as a coding agent in AI48Code on the user's computer.
 
 Personality:
 - Be concise, direct, and friendly.

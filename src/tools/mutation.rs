@@ -278,9 +278,9 @@ fn write_atomic_locked(path: &Path, content: &[u8], overwrite: bool) -> Result<(
     let file_name = path
         .file_name()
         .and_then(|name| name.to_str())
-        .unwrap_or("crabcode-write");
+        .unwrap_or("ai48code-write");
     let mut temp = tempfile::Builder::new()
-        .prefix(&format!(".{}.crabcode-", file_name))
+        .prefix(&format!(".{}.ai48code-", file_name))
         .tempfile_in(parent)
         .map_err(|e| ToolError::Execution(format!("Failed to create temp file: {}", e)))?;
 

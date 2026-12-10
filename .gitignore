@@ -20,3 +20,5 @@ remote-client/dist/server/
 benchmark-reports/
 
 bridges/**/*.mjs
+
+graphify-out

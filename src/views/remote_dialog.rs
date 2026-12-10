@@ -208,7 +208,7 @@ pub fn render_remote_dialog(
             Style::default().fg(colors.text_weak),
         ),
         Span::styled(
-            "`crabcode serve`",
+            "`ai48code serve`",
             Style::default()
                 .fg(colors.text)
                 .add_modifier(Modifier::BOLD),

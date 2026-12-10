@@ -23,7 +23,7 @@ Optional focus via `$ARGUMENTS`:
 
 - No seed baselines. No “home field.” No assumed gold standard.
 - Winner = highest evidence-based score **this run**.
-- Crabcode may lose most categories — report that honestly.
+- AI48Code may lose most categories — report that honestly.
 - Missing path → say so; don’t invent features.
 - Prefer `path` + symbol over vibes.
 
@@ -31,12 +31,12 @@ Optional focus via `$ARGUMENTS`:
 
 | Harness | Roots |
 | --- | --- |
-| **Crabcode** | `src/`, `_docs/` |
+| **AI48Code** | `src/`, `_docs/` |
 | **Grok Build** | `.devrefs/references/xai-org/grok-build/` |
 | **OpenCode** | `.devrefs/references/anomalyco/opencode/` |
 | **Codex** | `.devrefs/references/openai/codex/` |
 
-Crabcode is only “subject” for **gap recommendations** (what to improve in this repo).
+AI48Code is only “subject” for **gap recommendations** (what to improve in this repo).
 
 ---
 
@@ -81,7 +81,7 @@ Always produce this section on a full run (and whenever focus includes caching).
 
 **Caching category score (Part A row 1)** ≈ mean of B1–B10 for that harness (you may weight slightly if one sub-axis is N/A for a peer — state when N/A).
 
-Useful crabcode grep seeds (peers: analogous terms):  
+Useful AI48Code grep seeds (peers: analogous terms):  
 `prompt_cache_key`, `cache_control`, `hit_pct`, `affinity`, `x-grok-`, `compact_images`, `prune_stale`, `KEEP_RECENT`, `gateway_caching`.
 
 ---
@@ -102,11 +102,11 @@ Useful crabcode grep seeds (peers: analogous terms):
 - Date; optional `git rev-parse --short HEAD`
 - Overall mean (1–10) for all four harnesses + rank
 - Caching composite (mean of B) for all four + rank
-- One neutral sentence on crabcode **this run**
+- One neutral sentence on AI48Code **this run**
 
 ### 2. Category table
 
-| Category | Crabcode | Grok Build | OpenCode | Codex | **Winner** |
+| Category | AI48Code | Grok Build | OpenCode | Codex | **Winner** |
 | --- | --- | --- | --- | --- | --- |
 | Caching | | | | | |
 | Efficiency | | | | | |
@@ -123,7 +123,7 @@ Useful crabcode grep seeds (peers: analogous terms):
 
 ### 3. Caching sub-axes table
 
-| Sub-axis | Crabcode | Grok Build | OpenCode | Codex | **Winner** |
+| Sub-axis | AI48Code | Grok Build | OpenCode | Codex | **Winner** |
 | --- | --- | --- | --- | --- | --- |
 | Sticky session / cache key | | | | | |
 | Explicit breakpoints | | | | | |
@@ -145,7 +145,7 @@ Two short tables (or one combined): category winners + caching sub-axis winners.
 
 By category (and for B, by sub-axis if deep): `path` → claim. Only what you opened.
 
-### 6. Gaps for crabcode (max 7)
+### 6. Gaps for AI48Code (max 7)
 
 Ranked ROI: category or B-sub-axis · score · smallest fix.
 
@@ -155,8 +155,8 @@ Things that fake a high score or break correctness (e.g. parent cache key on inc
 
 ### 8. Persist
 
-- `.crabcode/scores/harness-latest.md` (overwrite)
-- `.crabcode/scores/harness-YYYY-MM-DD.md` (today)
+- `.ai48code/scores/harness-latest.md` (overwrite)
+- `.ai48code/scores/harness-YYYY-MM-DD.md` (today)
 
 Ignore any previous score file as authority.
 

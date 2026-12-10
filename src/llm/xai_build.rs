@@ -250,7 +250,7 @@ pub(crate) fn inject_session_affinity_headers_simple(
 }
 
 pub(crate) fn new_req_id() -> String {
-    format!("crabcode-{}", cuid2::create_id())
+    format!("ai48code-{}", cuid2::create_id())
 }
 
 /// grok-4.5 / grok-4.6 catalog: `compaction_at_tokens: true` with 500k × 80%.
@@ -302,7 +302,7 @@ pub(crate) fn inject_compaction_hint_headers(
 pub(crate) fn process_agent_id() -> String {
     static AGENT_ID: OnceLock<String> = OnceLock::new();
     AGENT_ID
-        .get_or_init(|| format!("crabcode-agent-{}", cuid2::create_id()))
+        .get_or_init(|| format!("ai48code-agent-{}", cuid2::create_id()))
         .clone()
 }
 
@@ -339,7 +339,7 @@ pub(crate) async fn force_refresh_protocol_version() -> Option<String> {
 }
 
 fn configured_protocol_version() -> Option<String> {
-    let version = std::env::var("CRABCODE_XAI_BUILD_VERSION").ok()?;
+    let version = std::env::var("AI48CODE_XAI_BUILD_VERSION").ok()?;
     let version = version.trim();
     is_valid_protocol_version(version).then(|| version.to_string())
 }
@@ -555,7 +555,7 @@ mod tests {
         );
         assert!(headers
             .get("x-grok-req-id")
-            .is_some_and(|id| id.starts_with("crabcode-")));
+            .is_some_and(|id| id.starts_with("ai48code-")));
     }
 
     #[test]

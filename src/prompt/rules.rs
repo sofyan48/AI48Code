@@ -18,9 +18,6 @@ struct ResolvedRules {
 #[derive(Debug, Clone)]
 struct ResolveOptions {
     config_dir: Option<PathBuf>,
-    home_dir: Option<PathBuf>,
-    disable_claude_code: bool,
-    disable_claude_code_prompt: bool,
     max_bytes: usize,
 }
 
@@ -28,9 +25,6 @@ impl Default for ResolveOptions {
     fn default() -> Self {
         Self {
             config_dir: dirs::config_dir(),
-            home_dir: dirs::home_dir(),
-            disable_claude_code: env_truthy("CRABCODE_DISABLE_CLAUDE_CODE"),
-            disable_claude_code_prompt: env_truthy("CRABCODE_DISABLE_CLAUDE_CODE_PROMPT"),
             max_bytes: DEFAULT_MAX_RULE_BYTES,
         }
     }
@@ -47,9 +41,9 @@ async fn resolve_rules(start_dir: &Path, opts: ResolveOptions) -> ResolvedRules 
     ResolvedRules { local, global }
 }
 
+/// Nearest `AGENTS.md`, walking up from `start_dir`. Tool-specific rule files
+/// such as `CLAUDE.md` are intentionally not read.
 async fn resolve_local_rules(start_dir: &Path, opts: &ResolveOptions) -> Option<RuleFile> {
-    let allow_claude_local = !opts.disable_claude_code;
-
     let mut dir = start_dir.to_path_buf();
     if !dir.is_dir() {
         dir.pop();
@@ -63,15 +57,6 @@ async fn resolve_local_rules(start_dir: &Path, opts: &ResolveOptions) -> Option<
             }
         }
 
-        if allow_claude_local {
-            let claudemd = dir.join("CLAUDE.md");
-            if file_exists(&claudemd).await {
-                if let Some(rule) = read_rule_file(&claudemd, opts.max_bytes).await {
-                    return Some(rule);
-                }
-            }
-        }
-
         if !dir.pop() {
             break;
         }
@@ -82,22 +67,10 @@ async fn resolve_local_rules(start_dir: &Path, opts: &ResolveOptions) -> Option<
 
 async fn resolve_global_rules(opts: &ResolveOptions) -> Option<RuleFile> {
     if let Some(config_dir) = &opts.config_dir {
-        let global_agents = config_dir.join("crabcode").join("AGENTS.md");
+        let global_agents = config_dir.join("ai48code").join("AGENTS.md");
         if file_exists(&global_agents).await {
             if let Some(rule) = read_rule_file(&global_agents, opts.max_bytes).await {
                 return Some(rule);
-            }
-        }
-    }
-
-    let allow_claude_global = !opts.disable_claude_code && !opts.disable_claude_code_prompt;
-    if allow_claude_global {
-        if let Some(home_dir) = &opts.home_dir {
-            let claude_global = home_dir.join(".claude").join("CLAUDE.md");
-            if file_exists(&claude_global).await {
-                if let Some(rule) = read_rule_file(&claude_global, opts.max_bytes).await {
-                    return Some(rule);
-                }
             }
         }
     }
@@ -133,7 +106,7 @@ fn push_rule_section(out: &mut String, rule: &RuleFile) {
         if !out.ends_with('\n') {
             out.push('\n');
         }
-        out.push_str("\n[crabcode] Note: instructions truncated due to size limit.\n");
+        out.push_str("\n[ai48code] Note: instructions truncated due to size limit.\n");
     } else if !out.ends_with('\n') {
         out.push('\n');
     }
@@ -171,17 +144,6 @@ async fn file_exists(path: &Path) -> bool {
     }
 }
 
-fn env_truthy(key: &str) -> bool {
-    let v = std::env::var(key).unwrap_or_default();
-    if v.is_empty() {
-        return false;
-    }
-    matches!(
-        v.to_ascii_lowercase().as_str(),
-        "1" | "true" | "yes" | "y" | "on"
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,7 +155,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("crabcode_{prefix}_{nanos}"))
+        std::env::temp_dir().join(format!("ai48code_{prefix}_{nanos}"))
     }
 
     fn write_file(path: &Path, contents: &str) {
@@ -204,7 +166,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn local_prefers_agents_over_claude_same_dir() {
+    async fn local_reads_agents_md_and_ignores_claude_md() {
         let root = unique_temp_dir("rules1");
         fs::create_dir_all(&root).unwrap();
         write_file(&root.join("AGENTS.md"), "agents");
@@ -212,9 +174,6 @@ mod tests {
 
         let opts = ResolveOptions {
             config_dir: None,
-            home_dir: None,
-            disable_claude_code: false,
-            disable_claude_code_prompt: false,
             max_bytes: 1024,
         };
         let rules = resolve_rules(&root, opts).await;
@@ -230,7 +189,7 @@ mod tests {
         let project = root.path().join("project");
         let config_dir = root.path().join("config");
         let local_path = project.join("AGENTS.md");
-        let global_path = config_dir.join("crabcode/AGENTS.md");
+        let global_path = config_dir.join("ai48code/AGENTS.md");
         write_file(&local_path, "local-rule-marker");
         write_file(&global_path, "global-rule-marker");
 
@@ -238,9 +197,6 @@ mod tests {
             &project,
             ResolveOptions {
                 config_dir: Some(config_dir),
-                home_dir: None,
-                disable_claude_code: false,
-                disable_claude_code_prompt: false,
                 max_bytes: 1024,
             },
         )
@@ -268,9 +224,6 @@ mod tests {
 
         let opts = ResolveOptions {
             config_dir: None,
-            home_dir: None,
-            disable_claude_code: false,
-            disable_claude_code_prompt: false,
             max_bytes: 1024,
         };
         let rules = resolve_rules(&child, opts).await;
@@ -281,7 +234,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn first_match_wins_child_claude_beats_parent_agents() {
+    async fn claude_md_is_ignored_and_parent_agents_md_wins() {
         let root = unique_temp_dir("rules3");
         let child = root.join("child");
         fs::create_dir_all(&child).unwrap();
@@ -290,81 +243,32 @@ mod tests {
 
         let opts = ResolveOptions {
             config_dir: None,
-            home_dir: None,
-            disable_claude_code: false,
-            disable_claude_code_prompt: false,
             max_bytes: 1024,
         };
         let rules = resolve_rules(&child, opts).await;
-        assert!(rules.local.is_some());
-        assert_eq!(rules.local.unwrap().contents, "child claude");
+        assert_eq!(rules.local.unwrap().contents, "parent agents");
 
         let _ = fs::remove_dir_all(&root);
     }
 
     #[tokio::test]
-    async fn global_prefers_config_agents_over_claude() {
-        let root = unique_temp_dir("rules4");
-        let config_dir = root.join("config");
-        let home_dir = root.join("home");
-        fs::create_dir_all(&config_dir).unwrap();
-        fs::create_dir_all(&home_dir).unwrap();
-
-        write_file(
-            &config_dir.join("crabcode").join("AGENTS.md"),
-            "global agents",
-        );
-        write_file(&home_dir.join(".claude").join("CLAUDE.md"), "global claude");
-
-        let opts = ResolveOptions {
-            config_dir: Some(config_dir),
-            home_dir: Some(home_dir),
-            disable_claude_code: false,
-            disable_claude_code_prompt: false,
-            max_bytes: 1024,
-        };
-        let rules = resolve_rules(&root, opts).await;
-        assert!(rules.global.is_some());
-        assert_eq!(rules.global.unwrap().contents, "global agents");
-
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[tokio::test]
-    async fn global_claude_disabled_by_prompt_flag() {
-        let root = unique_temp_dir("rules5");
-        let home_dir = root.join("home");
-        fs::create_dir_all(&home_dir).unwrap();
-        write_file(&home_dir.join(".claude").join("CLAUDE.md"), "global claude");
-
-        let opts = ResolveOptions {
-            config_dir: None,
-            home_dir: Some(home_dir),
-            disable_claude_code: false,
-            disable_claude_code_prompt: true,
-            max_bytes: 1024,
-        };
-        let rules = resolve_rules(&root, opts).await;
-        assert!(rules.global.is_none());
-
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[tokio::test]
-    async fn local_claude_disabled_by_global_flag() {
+    async fn claude_md_alone_provides_no_rules() {
         let root = unique_temp_dir("rules6");
         fs::create_dir_all(&root).unwrap();
         write_file(&root.join("CLAUDE.md"), "claude");
+        let config_dir = root.join("config");
+        write_file(
+            &config_dir.join("claude").join("CLAUDE.md"),
+            "claude global",
+        );
 
         let opts = ResolveOptions {
-            config_dir: None,
-            home_dir: None,
-            disable_claude_code: true,
-            disable_claude_code_prompt: false,
+            config_dir: Some(config_dir),
             max_bytes: 1024,
         };
         let rules = resolve_rules(&root, opts).await;
         assert!(rules.local.is_none());
+        assert!(rules.global.is_none());
 
         let _ = fs::remove_dir_all(&root);
     }
@@ -378,9 +282,6 @@ mod tests {
 
         let opts = ResolveOptions {
             config_dir: None,
-            home_dir: None,
-            disable_claude_code: false,
-            disable_claude_code_prompt: false,
             max_bytes: 64,
         };
         let rules = resolve_rules(&root, opts).await;

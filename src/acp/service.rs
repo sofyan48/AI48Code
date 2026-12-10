@@ -114,7 +114,7 @@ fn acp_session_info(
 ) -> SessionInfo {
     let mut meta = serde_json::Map::new();
     meta.insert(
-        "crabcode".to_string(),
+        "ai48code".to_string(),
         serde_json::json!({
             "parentSessionId": session.parent_id,
             "rootSessionId": root_id,
@@ -237,10 +237,7 @@ fn permission_tool_content(
 // but never acquire protected file contents just to display a permission request.
 fn preview_read_allowed(path: &Path, cwd: &Path) -> bool {
     !crate::tools::permission::is_outside_workdir(path, cwd)
-        && !crate::tools::permission::is_sensitive_path(path)
-        && !std::fs::canonicalize(path)
-            .ok()
-            .is_some_and(|resolved| crate::tools::permission::is_sensitive_path(&resolved))
+        && !crate::tools::permission::is_sensitive_target(path)
 }
 
 async fn cancellable<T>(
@@ -3455,7 +3452,7 @@ fn usage_update(
         .unwrap_or_else(|| (used as u64).max(1));
     let mut meta = serde_json::Map::new();
     meta.insert(
-        "crabcode".to_string(),
+        "ai48code".to_string(),
         serde_json::json!({
             "contextWindowKnown": session.context_window.is_some(),
             "usage": usage.map(|usage| serde_json::json!({
@@ -3655,7 +3652,7 @@ fn system_time_to_iso8601(value: std::time::SystemTime) -> String {
 }
 
 fn internal_error() -> Error {
-    Error::new(-32603, "Crabcode ACP operation failed")
+    Error::new(-32603, "AI48Code ACP operation failed")
 }
 
 fn internal_error_with(error: &str) -> Error {
@@ -3668,7 +3665,7 @@ fn client_visible_error(error: &str) -> String {
     let detail = owned.trim();
     let clipped = clip_chars(detail, 400);
     if clipped.is_empty() {
-        "Crabcode ACP operation failed".to_string()
+        "AI48Code ACP operation failed".to_string()
     } else {
         clipped
     }
@@ -3779,7 +3776,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_crabcode_tools_to_acp_kinds() {
+    fn maps_ai48code_tools_to_acp_kinds() {
         assert_eq!(tool_kind("bash"), ToolKind::Execute);
         assert_eq!(tool_kind("read"), ToolKind::Read);
         assert_eq!(tool_kind("apply_patch"), ToolKind::Edit);
@@ -3802,9 +3799,9 @@ mod tests {
         );
         assert_eq!(update.size, 1_000);
         let meta = update.meta.expect("usage metadata");
-        assert_eq!(meta["crabcode"]["contextWindowKnown"], false);
-        assert_eq!(meta["crabcode"]["usage"]["inputTokens"], 800);
-        assert_eq!(meta["crabcode"]["usage"]["cacheWriteTokens"], 100);
+        assert_eq!(meta["ai48code"]["contextWindowKnown"], false);
+        assert_eq!(meta["ai48code"]["usage"]["inputTokens"], 800);
+        assert_eq!(meta["ai48code"]["usage"]["cacheWriteTokens"], 100);
     }
 
     #[test]
@@ -4275,8 +4272,8 @@ mod tests {
             Some("root".to_string()),
         );
         let meta = info.meta.expect("session metadata");
-        assert_eq!(meta["crabcode"]["parentSessionId"], "parent");
-        assert_eq!(meta["crabcode"]["rootSessionId"], "root");
+        assert_eq!(meta["ai48code"]["parentSessionId"], "parent");
+        assert_eq!(meta["ai48code"]["rootSessionId"], "root");
     }
 
     #[test]
@@ -5420,7 +5417,7 @@ mod tests {
     #[tokio::test]
     async fn advertises_and_expands_workspace_skills() {
         let temp = tempfile::tempdir().expect("temp dir");
-        let skill_dir = temp.path().join(".opencode/skill/reviewer");
+        let skill_dir = temp.path().join(".ai48code/skill/reviewer");
         std::fs::create_dir_all(&skill_dir).expect("skill dir");
         std::fs::write(
             skill_dir.join("SKILL.md"),
@@ -5435,7 +5432,7 @@ mod tests {
             model: None,
             subtask: Some(false),
             source: crate::command::custom::CustomCommandSource::Config(
-                temp.path().join("opencode.jsonc"),
+                temp.path().join("ai48code.jsonc"),
             ),
             workdir: temp.path().to_path_buf(),
         });

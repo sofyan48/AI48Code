@@ -5,9 +5,9 @@ description: Configure event sounds, desktop notifications, and terminal alert s
 
 # Configure alerts
 
-Notifications are crabcode-specific and apply only to `crabcode` config files. Each event can control terminal alert signals, audio, and native desktop notifications from one place.
+Notifications are ai48code-specific and apply only to `ai48code` config files. Each event can control terminal alert signals, audio, and native desktop notifications from one place.
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "notifications": {
     "terminalCondition": "unfocused",
@@ -57,7 +57,7 @@ Events are `complete`, `subagentComplete`, `error`, `permission`, and `question`
 
 ## Sound Playback
 
-Crabcode plays event sounds through the OS player when available:
+AI48Code plays event sounds through the OS player when available:
 
 | Platform | Players |
 | -------- | ------- |
@@ -70,7 +70,7 @@ Playback is skipped when no usable audio backend is detected (for example a head
 
 Per event:
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "notifications": {
     "complete": { "soundEnabled": false },
@@ -83,7 +83,7 @@ Per event:
 Process-wide kill switch (overrides detection; still respects per-event `soundEnabled`):
 
 ```bash
-export CRABCODE_SOUND=0
+export AI48CODE_SOUND=0
 ```
 
 Accepted values: `0` / `false` / `no` / `off` to force off; `1` / `true` / `yes` / `on` to force on when a player binary is on `PATH`.
@@ -113,20 +113,20 @@ The `desktop` property sends native desktop notifications for an event. Desktop 
 
 ### macOS
 
-On macOS, crabcode uses a small local **Crabcode Notifier.app** helper so Notification Center can show the crabcode icon on the left side of the notification. The helper is generated locally under crabcode's state/cache directory and is ad-hoc signed; it is not published to the App Store and does not require an Apple Developer account.
+On macOS, AI48Code uses a small local **AI48Code Notifier.app** helper so Notification Center can show the AI48Code icon on the left side of the notification. The helper is generated locally under AI48Code's state/cache directory and is ad-hoc signed; it is not published to the App Store and does not require an Apple Developer account.
 
-The first time crabcode sends a desktop notification, macOS may show a permission prompt. Choose **Allow**, or enable it later in **System Settings → Notifications → Crabcode**. If notifications are disabled there, macOS suppresses crabcode desktop notifications.
+The first time AI48Code sends a desktop notification, macOS may show a permission prompt. Choose **Allow**, or enable it later in **System Settings → Notifications → AI48Code**. If notifications are disabled there, macOS suppresses AI48Code desktop notifications.
 
-![Crabcode enabled in macOS Notification settings](/static/enable-crabcode-notifier-mac.png)
+![AI48Code enabled in macOS Notification settings](/static/enable-crabcode-notifier-mac.png)
 
 Use `notifications.macosBackend` to choose the macOS desktop notification backend:
 
 | Value         | Behavior                                                                                                                             |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `"crabcode"`  | Use the local Crabcode Notifier helper. This is the default and shows the crabcode icon.                                             |
-| `"osascript"` | Use the older `osascript` backend. This uses the standard macOS script notification identity, so it will not show the crabcode icon. |
+| `"ai48code"`  | Use the local AI48Code Notifier helper. This is the default and shows the AI48Code icon.                                             |
+| `"osascript"` | Use the older `osascript` backend. This uses the standard macOS script notification identity, so it will not show the AI48Code icon. |
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "notifications": {
     "macosBackend": "osascript",
@@ -139,8 +139,8 @@ Use `notifications.macosBackend` to choose the macOS desktop notification backen
 
 ### Linux
 
-On Linux, crabcode uses the available desktop notification backend, such as `notify-send`, when present.
+On Linux, AI48Code uses the available desktop notification backend, such as `notify-send`, when present.
 
 ### Windows
 
-On Windows, crabcode uses PowerShell toast notifications when PowerShell is available.
+On Windows, AI48Code uses PowerShell toast notifications when PowerShell is available.

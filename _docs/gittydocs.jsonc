@@ -4,11 +4,11 @@
     "preset": "ember",
   },
   "site": {
-    "name": "crabcode",
+    "name": "ai48code",
     "favicon": "/static/favicon.png",
     "repo": {
       "owner": "blankeos",
-      "name": "crabcode",
+      "name": "ai48code",
       "ref": "main",
       "docsPath": "_docs",
     },

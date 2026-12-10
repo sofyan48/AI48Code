@@ -66,16 +66,16 @@ pub fn run(number: u64) -> Result<()> {
 
     println!("Successfully checked out PR #{number} as branch '{local_branch}'");
     println!();
-    println!("Starting crabcode...");
+    println!("Starting ai48code...");
     println!();
 
-    let executable = std::env::current_exe().context("failed to locate crabcode executable")?;
+    let executable = std::env::current_exe().context("failed to locate ai48code executable")?;
     let status = Command::new(executable)
         .current_dir(&cwd)
         .status()
-        .context("failed to start crabcode")?;
+        .context("failed to start ai48code")?;
     if !status.success() {
-        bail!("crabcode exited with {status}");
+        bail!("ai48code exited with {status}");
     }
 
     Ok(())
@@ -345,7 +345,7 @@ mod tests {
         fn new() -> Self {
             static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
-                "crabcode-pr-test-{}-{}-{}",
+                "ai48code-pr-test-{}-{}-{}",
                 std::process::id(),
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -664,7 +664,7 @@ mod tests {
     fn parses_cross_repository_pull_request_info() {
         let info: PullRequestInfo = serde_json::from_str(
             r#"{
-                "headRepository": { "name": "crabcode" },
+                "headRepository": { "name": "ai48code" },
                 "headRepositoryOwner": { "login": "contributor" },
                 "isCrossRepository": true,
                 "headRefName": "feat/pr-command",
@@ -674,7 +674,7 @@ mod tests {
         .unwrap();
 
         assert!(info.is_cross_repository);
-        assert_eq!(info.head_repository.unwrap().name, "crabcode");
+        assert_eq!(info.head_repository.unwrap().name, "ai48code");
         assert_eq!(info.head_repository_owner.unwrap().login, "contributor");
         assert_eq!(info.head_ref_name.as_deref(), Some("feat/pr-command"));
         assert_eq!(

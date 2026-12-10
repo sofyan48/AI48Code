@@ -1,6 +1,6 @@
 ---
 title: Prompt Caching
-description: How crabcode reuses prompt prefixes across providers to cut cost and latency.
+description: How AI48Code reuses prompt prefixes across providers to cut cost and latency.
 ---
 
 # Reuse stable prefixes
@@ -13,9 +13,9 @@ Most providers either cache automatically or need only a sticky session key. Ant
 
 ## Provider matrix
 
-What crabcode does today for each routing path:
+What AI48Code does today for each routing path:
 
-| Path | Typical models | Crabcode behavior | What the provider needs | Default-friendly? |
+| Path | Typical models | AI48Code behavior | What the provider needs | Default-friendly? |
 | --- | --- | --- | --- | --- |
 | **Vercel AI Gateway** (`@ai-sdk/gateway`) | Anthropic, OpenAI, etc. via one key | Sends `providerOptions.gateway.caching = "auto"` | Gateway inserts markers for Anthropic / MiniMax | Gateway handles it |
 | **Direct Anthropic** (`@ai-sdk/anthropic`) | Claude | Marks last **tool** + last **system** + latest **user** with `cache_control: ephemeral` (≤4 breakpoints) | Explicit breakpoints on content blocks | No — must opt in per request |
@@ -24,7 +24,7 @@ What crabcode does today for each routing path:
 | **OpenAI-compatible** (generic) | OpenRouter, local, etc. | Sticky `prompt_cache_key` when set | Provider-dependent; many auto-cache | Often yes |
 | **Other gateways** | Various | Same as OpenAI-compatible unless detected as Vercel | Check provider docs | Varies |
 
-> **Anthropic is the unfriendly one.** Without `cache_control` (or Gateway `caching: auto`), Claude traffic does **not** cache-read. That was the main gap crabcode fixed.
+> **Anthropic is the unfriendly one.** Without `cache_control` (or Gateway `caching: auto`), Claude traffic does **not** cache-read. That was the main gap AI48Code fixed.
 
 ---
 
@@ -43,7 +43,7 @@ Breakpoints are applied **after** message regrouping so adjacent tool_use / tool
 
 ### xAI Grok Build (cli-chat-proxy)
 
-In addition to sticky `prompt_cache_key = session_id`, crabcode stamps Grok Build–style affinity headers:
+In addition to sticky `prompt_cache_key = session_id`, AI48Code stamps Grok Build–style affinity headers:
 
 | Header | Value |
 | --- | --- |
@@ -56,7 +56,7 @@ In addition to sticky `prompt_cache_key = session_id`, crabcode stamps Grok Buil
 | `x-compactions-remaining` | grok-4.5/4.6: always `1` (catalog fixed value) |
 | `x-grok-doom-loop-check` | `1024` (Grok Build `DEFAULT_RECOVERY_WINDOW_TOKENS`) |
 
-Grok Build’s sampler sends that header so cli-chat-proxy emits `response.doom_loop_check` with `tail_repetition:{n}@thinking`. Crabcode treats those as confident the same way (`DoomLoopRecoveryPolicy::is_confident`: thinking channel, threshold 2..=64).
+Grok Build’s sampler sends that header so cli-chat-proxy emits `response.doom_loop_check` with `tail_repetition:{n}@thinking`. AI48Code treats those as confident the same way (`DoomLoopRecoveryPolicy::is_confident`: thinking channel, threshold 2..=64).
 
 - Policy / window: `.devrefs/references/xai-org/grok-build/crates/codegen/xai-grok-sampling-types/src/doom_loop.rs`
 - SSE collector: `.devrefs/references/xai-org/grok-build/crates/codegen/xai-grok-sampler/src/doom_loop.rs`
@@ -82,7 +82,7 @@ Tool-result pruning follows the OpenCode `compaction.prune` contract and is disa
 Run with logs enabled and watch `app.log` for `[prompt-cache]` lines:
 
 ```bash
-crabcode --emit-logs
+ai48code --emit-logs
 ```
 
 Logging writes to `app.log` in the working directory when `--emit-logs` is set.
@@ -115,8 +115,8 @@ Logging writes to `app.log` in the working directory when `--emit-logs` is set.
 Notes:
 
 - Anthropic's `input_tokens` is **non-cached only**. Total input ≈ `input` + `cache_read` + `cache_creation`.
-- Gateway may surface cache as `prompt_tokens_details.cached_tokens` and/or forwarded Anthropic fields — crabcode logs both when present.
-- No dashboard required: stream finals carry usage; crabcode logs them when logging is enabled.
+- Gateway may surface cache as `prompt_tokens_details.cached_tokens` and/or forwarded Anthropic fields — AI48Code logs both when present.
+- No dashboard required: stream finals carry usage; AI48Code logs them when logging is enabled.
 
 ---
 

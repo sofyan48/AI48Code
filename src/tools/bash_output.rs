@@ -30,8 +30,8 @@ impl ToolHandler for BashOutputTool {
             description: "Read output from a background/interactive bash job started with \
 bash mode=\"background\". By default returns bytes since the last successful read \
 (Grok-style since-last). Pass offset=0 to re-read from the start of the retained log. \
-Optionally wait for new output or process exit via wait/timeout. Jobs survive crabcode \
-quit; humans can also use `crabcode jobs logs <id>`."
+Optionally wait for new output or process exit via wait/timeout. Jobs survive ai48code \
+quit; humans can also use `ai48code jobs logs <id>`."
                 .to_string(),
             parameters: vec![
                 ParameterSchema {

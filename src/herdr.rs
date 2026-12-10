@@ -1,7 +1,7 @@
 //! Report agent state to herdr when running inside a herdr pane.
 //!
 //! Herdr injects `HERDR_PANE_ID` and `HERDR_SOCKET_PATH` into pane processes.
-//! When present, crabcode posts `pane.report_agent` over the Unix socket so the
+//! When present, ai48code posts `pane.report_agent` over the Unix socket so the
 //! pane shows up under Agents (grouped). On exit it calls `pane.release_agent`
 //! so the row is removed. See herdr's socket-api docs.
 
@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const SOURCE: &str = "crabcode";
-const AGENT: &str = "crabcode";
+const SOURCE: &str = "ai48code";
+const AGENT: &str = "ai48code";
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(80);
 const IO_TIMEOUT: Duration = Duration::from_millis(120);
 
@@ -41,12 +41,12 @@ fn env() -> Option<&'static HerdrEnv> {
     .as_ref()
 }
 
-/// Whether crabcode is running inside a herdr pane.
+/// Whether ai48code is running inside a herdr pane.
 pub fn is_active() -> bool {
     env().is_some()
 }
 
-/// Map crabcode session status → herdr agent state.
+/// Map ai48code session status → herdr agent state.
 fn herdr_state(status: SessionStatus) -> &'static str {
     match status {
         SessionStatus::Streaming => "working",
@@ -60,12 +60,12 @@ pub fn report_session_status(status: SessionStatus) {
     report_state(herdr_state(status), None);
 }
 
-/// Report idle on startup so the pane is classified as crabcode immediately.
+/// Report idle on startup so the pane is classified as ai48code immediately.
 pub fn report_startup() {
     report_state("idle", Some("ready"));
 }
 
-/// Drop crabcode from herdr's agents panel. Custom (non-registry) agents are
+/// Drop ai48code from herdr's agents panel. Custom (non-registry) agents are
 /// not auto-cleared on process exit — callers must release explicitly.
 pub fn report_shutdown() {
     let Some(env) = env() else {
@@ -81,7 +81,7 @@ pub fn report_shutdown() {
 
     let seq = next_seq();
     let payload = serde_json::json!({
-        "id": format!("crabcode:release:{seq}"),
+        "id": format!("ai48code:release:{seq}"),
         "method": "pane.release_agent",
         "params": {
             "pane_id": env.pane_id,
@@ -132,7 +132,7 @@ fn report_state(state: &'static str, message: Option<&str>) {
     }
 
     let seq = next_seq();
-    let id = format!("crabcode:{seq}");
+    let id = format!("ai48code:{seq}");
     let mut params = serde_json::json!({
         "pane_id": env.pane_id,
         "source": SOURCE,

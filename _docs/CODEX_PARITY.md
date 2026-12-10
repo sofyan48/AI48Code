@@ -1,11 +1,11 @@
 # Codex Parity Roadmap
 
 > Created: 2026-05-18  
-> Scope: harness behavior needed to make Crabcode perform like Codex with Codex/GPT-5.x models, including GPT-5.5, while keeping Crabcode's multi-workspace UI, theming, sessions, and non-chat UX.
+> Scope: harness behavior needed to make AI48Code perform like Codex with Codex/GPT-5.x models, including GPT-5.5, while keeping AI48Code's multi-workspace UI, theming, sessions, and non-chat UX.
 
 ## Goal
 
-Make Crabcode's Codex/GPT-5.x path, including GPT-5.5, behave like Codex CLI from the model's point of view.
+Make AI48Code's Codex/GPT-5.x path, including GPT-5.5, behave like Codex CLI from the model's point of view.
 
 This is not a product-clone checklist. It is a harness-contract checklist: prompts, model request shape, tool names, tool schemas, tool result history, turn loop behavior, subagent semantics, permissions, sandboxing, compaction, and the chat-panel rendering that makes tool work understandable.
 
@@ -19,22 +19,22 @@ This is not a product-clone checklist. It is a harness-contract checklist: promp
 - Codex apply_patch spec: `.devrefs/references/openai/codex/codex-rs/core/src/tools/handlers/apply_patch_spec.rs`
 - Codex multi-agent tools: `.devrefs/references/openai/codex/codex-rs/core/src/tools/handlers/multi_agents_spec.rs`
 - Codex tool-call UI: `.devrefs/references/openai/codex/codex-rs/tui/src/exec_cell/render.rs`
-- Crabcode OpenAI/Codex transport: `src/llm/client.rs`
-- Crabcode prompt composer: `src/prompt/mod.rs`
-- Crabcode AI SDK bridge: `src/tools/aisdk_bridge.rs`
-- Crabcode current subagents: `src/agent/subagent.rs`
-- Crabcode chat tool renderer: `src/ui/components/chat.rs`
+- AI48Code OpenAI/Codex transport: `src/llm/client.rs`
+- AI48Code prompt composer: `src/prompt/mod.rs`
+- AI48Code AI SDK bridge: `src/tools/aisdk_bridge.rs`
+- AI48Code current subagents: `src/agent/subagent.rs`
+- AI48Code chat tool renderer: `src/ui/components/chat.rs`
 
 ## Current Snapshot
 
-Crabcode already has useful pieces: OpenAI OAuth token refresh, `/backend-api/codex/responses` routing, `store=false`, provider/model selection, permissions, a multi-step AI SDK tool loop, dynamic `question`/`task` tools, skills, AGENTS/CLAUDE rule loading, and session UI.
+AI48Code already has useful pieces: OpenAI OAuth token refresh, `/backend-api/codex/responses` routing, `store=false`, provider/model selection, permissions, a multi-step AI SDK tool loop, dynamic `question`/`task` tools, skills, AGENTS/CLAUDE rule loading, and session UI.
 
 The parity blockers are still fundamental:
 
 - OpenAI OAuth currently sets `strip_system_and_developer_messages(true)`, so `SystemPromptComposer` output, AGENTS instructions, environment context, skills, and subagents can be dropped for Codex-backed requests.
 - The AI SDK loop converts tool results into synthetic user messages (`Tool x result`) instead of preserving Responses API function-call/function-output items.
-- Crabcode persists UI tool panels, but `convert_messages()` skips `MessageRole::Tool`, so later turns lose model-visible tool call history.
-- Tool names are Crabcode/OpenCode-style (`bash`, `read`, `grep`, `glob`, `edit`, `write`, `todowrite`, `task`) rather than Codex-style (`exec_command`, `write_stdin`, `apply_patch`, `update_plan`, `view_image`, `spawn_agent`, `wait_agent`, etc.).
+- AI48Code persists UI tool panels, but `convert_messages()` skips `MessageRole::Tool`, so later turns lose model-visible tool call history.
+- Tool names are AI48Code/OpenCode-style (`bash`, `read`, `grep`, `glob`, `edit`, `write`, `todowrite`, `task`) rather than Codex-style (`exec_command`, `write_stdin`, `apply_patch`, `update_plan`, `view_image`, `spawn_agent`, `wait_agent`, etc.).
 - Current `task` subagents are single-shot model calls. Codex subagents are real child threads with their own turn loops, tool calls, status, waiting, resuming, and closure.
 - Tool-call UI renders generic JSON tool rows. Codex renders semantic cells: `Ran`, `Running`, `Explored`, `Called`, with grouped read/search/list commands and concise output gutters.
 
@@ -45,7 +45,7 @@ The parity blockers are still fundamental:
 - [ ] Add a request/response trace harness for Codex mode.
   - Capture sanitized outbound request JSON for the same fixture prompt.
   - Capture `instructions`, `input`, `tools`, `parallel_tool_calls`, model, effort, service tier, and output schema.
-  - Compare Crabcode against Codex reference behavior before changing large pieces.
+  - Compare AI48Code against Codex reference behavior before changing large pieces.
 
 - [ ] Preserve Codex instructions for OpenAI OAuth.
   - Do not silently drop `SystemPromptComposer` output.
@@ -71,7 +71,7 @@ The parity blockers are still fundamental:
 
 - [ ] Add a Codex tool profile.
   - Use Codex names and schemas for Codex/GPT-5.x models.
-  - Keep Crabcode's existing tool profile for non-Codex providers where useful.
+  - Keep AI48Code's existing tool profile for non-Codex providers where useful.
 
 - [ ] Implement `exec_command`.
   - Replace model-visible `bash` with Codex's `exec_command` schema.
@@ -199,7 +199,7 @@ Only after this slice should the chat rendering be rewritten. The Codex-style re
 
 ## Non-Goals
 
-- Do not replace Crabcode's multi-workspace setup.
+- Do not replace AI48Code's multi-workspace setup.
 - Do not replace themes, dialogs, model picker, sessions dialog, or global app layout.
 - Do not remove the existing non-Codex tool profile unless it blocks Codex mode.
 - Do not chase every Codex app/plugin/cloud feature before the local harness contract is correct.

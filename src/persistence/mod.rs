@@ -19,19 +19,19 @@ pub use prefs::PrefsDAO;
 pub use prompt_history::PromptHistoryCache;
 
 pub fn get_data_dir() -> PathBuf {
-    // Unit tests (`cfg(test)`) and `CRABCODE_TEST_MODE` runs must never touch
-    // the real `~/.local/state/crabcode/data.db`: `SessionManager::create_session`
+    // Unit tests (`cfg(test)`) and `AI48CODE_TEST_MODE` runs must never touch
+    // the real `~/.local/state/ai48code/data.db`: `SessionManager::create_session`
     // calls `ensure_history()`, so even pure in-memory tests would otherwise
     // insert rows into the production DB.
-    if cfg!(test) || std::env::var("CRABCODE_TEST_MODE").is_ok() {
+    if cfg!(test) || std::env::var("AI48CODE_TEST_MODE").is_ok() {
         if let Ok(xdg) = std::env::var("XDG_STATE_HOME") {
             if !xdg.is_empty() {
-                return PathBuf::from(xdg).join("crabcode");
+                return PathBuf::from(xdg).join("ai48code");
             }
         }
-        return PathBuf::from("/tmp/crabcode_test_data");
+        return PathBuf::from("/tmp/ai48code_test_data");
     }
-    state_home().join("crabcode")
+    state_home().join("ai48code")
 }
 
 pub fn get_cache_dir() -> PathBuf {
@@ -51,7 +51,7 @@ pub fn ensure_cache_dir() -> Result<()> {
     Ok(())
 }
 
-fn state_home() -> PathBuf {
+pub(crate) fn state_home() -> PathBuf {
     resolve_state_home(std::env::var_os("XDG_STATE_HOME"), dirs::home_dir())
 }
 

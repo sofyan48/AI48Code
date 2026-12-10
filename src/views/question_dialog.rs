@@ -3519,7 +3519,7 @@ mod tests {
         let mut state = QuestionDialogState::new();
         state.enqueue(
             json!([{
-                "question": "When designing a long-running Rust TUI application like crabcode that needs to coordinate streaming LLM responses, tool execution, SQLite preference persistence, and reactive Ratatui rendering on a single event loop, which architectural tradeoff do you consider most important for the next major refactor?",
+                "question": "When designing a long-running Rust TUI application like ai48code that needs to coordinate streaming LLM responses, tool execution, SQLite preference persistence, and reactive Ratatui rendering on a single event loop, which architectural tradeoff do you consider most important for the next major refactor?",
                 "header": "Architecture",
                 "options": [
                     {
@@ -3569,7 +3569,7 @@ mod tests {
         let mut state = QuestionDialogState::new();
         state.enqueue(
             json!([{
-                "question": "When designing a long-running Rust TUI application like crabcode that needs to coordinate streaming LLM responses, tool execution, SQLite preference persistence, and reactive Ratatui rendering on a single event loop, which architectural tradeoff do you consider most important for the next major refactor?",
+                "question": "When designing a long-running Rust TUI application like ai48code that needs to coordinate streaming LLM responses, tool execution, SQLite preference persistence, and reactive Ratatui rendering on a single event loop, which architectural tradeoff do you consider most important for the next major refactor?",
                 "header": "Architecture",
                 "options": [
                     {
@@ -3663,7 +3663,7 @@ mod tests {
         let mut state = QuestionDialogState::new();
         state.enqueue(
             json!([{
-                "question": "When designing a long-running Rust TUI application like crabcode that needs to coordinate streaming LLM responses, tool execution, SQLite preference persistence, and reactive Ratatui rendering on a single event loop, which architectural tradeoff do you consider most important for the next major refactor?",
+                "question": "When designing a long-running Rust TUI application like ai48code that needs to coordinate streaming LLM responses, tool execution, SQLite preference persistence, and reactive Ratatui rendering on a single event loop, which architectural tradeoff do you consider most important for the next major refactor?",
                 "header": "Architecture",
                 "options": [
                     {
@@ -3704,7 +3704,7 @@ mod tests {
     fn overflow_grill_questions() -> Value {
         json!([{
             "header": "Overflow case",
-            "question": "If we ship this as a product-wide default, which combination of constraints should win when they collide: (1) existing crabcode.json(c) contract in _docs/config.mdx, (2) SQLite prefs in ~/.local/state/crabcode/data.db including recent/favorite/active models, (3) auth.json provider credentials, (4) models.dev 24h cache, (5) aisdk crate boundary in src/aisdk/README.md plus scripts/check-aisdk-boundary.sh, (6) justfile/bun scripts vs new ad-hoc recipes, (7) TUI ratatui immediate-mode vs future web UI, (8) XDG_STATE_HOME vs hardcoded paths, (9) test-mode /tmp cache vs production cache, (10) never-write-exploits plus no credential harvesting, (11) docs titles that must not duplicate MDX title vs body H1, (12) fmt-at-end-of-changes, (13) citation-only-from-web-search, (14) short CLI output under 4 lines vs this grill that needs a long ready-to-implement score, (15) background jobs surviving crabcode quit, (16) dogfooded aisdk not being product code, (17) local-only vulnerability fixes vs refusing PoCs, (18) HyperFrames skills that are irrelevant here but listed, (19) iconmate vs ratatui, (20) the fact this question is intentionally long so the UI overflows? - Score: 4/10",
+            "question": "If we ship this as a product-wide default, which combination of constraints should win when they collide: (1) existing ai48code.json(c) contract in _docs/config.mdx, (2) SQLite prefs in ~/.local/state/ai48code/data.db including recent/favorite/active models, (3) auth.json provider credentials, (4) models.dev 24h cache, (5) aisdk crate boundary in src/aisdk/README.md plus scripts/check-aisdk-boundary.sh, (6) justfile/bun scripts vs new ad-hoc recipes, (7) TUI ratatui immediate-mode vs future web UI, (8) XDG_STATE_HOME vs hardcoded paths, (9) test-mode /tmp cache vs production cache, (10) never-write-exploits plus no credential harvesting, (11) docs titles that must not duplicate MDX title vs body H1, (12) fmt-at-end-of-changes, (13) citation-only-from-web-search, (14) short CLI output under 4 lines vs this grill that needs a long ready-to-implement score, (15) background jobs surviving ai48code quit, (16) dogfooded aisdk not being product code, (17) local-only vulnerability fixes vs refusing PoCs, (18) HyperFrames skills that are irrelevant here but listed, (19) iconmate vs ratatui, (20) the fact this question is intentionally long so the UI overflows? - Score: 4/10",
             "options": [
                 {
                     "label": "Config contract always wins, even if it contradicts SQLite prefs, auth.json, models.dev cache TTL, XDG paths, test /tmp cache, and every justfile recipe we already have",
@@ -3712,7 +3712,7 @@ mod tests {
                 },
                 {
                     "label": "Layered: config → prefs → auth → cache, with explicit override order documented in four places",
-                    "description": "crabcode.json(c) is the contract. SQLite prefs hold runtime user choices. auth.json is credentials only. models.dev cache is 24h and never a source of truth. Document this in config.mdx, prefs.rs comments, discovery.rs, and a new migration note. Still run fmt. Still respect aisdk README. Still refuse exploits. Still keep just recipes. This option is long on purpose so the picker overflows vertically and horizontally with wrapping."
+                    "description": "ai48code.json(c) is the contract. SQLite prefs hold runtime user choices. auth.json is credentials only. models.dev cache is 24h and never a source of truth. Document this in config.mdx, prefs.rs comments, discovery.rs, and a new migration note. Still run fmt. Still respect aisdk README. Still refuse exploits. Still keep just recipes. This option is long on purpose so the picker overflows vertically and horizontally with wrapping."
                 },
                 {
                     "label": "Ship the overflow UI as the product decision: keep asking until the prompt cannot fit",

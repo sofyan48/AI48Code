@@ -11,6 +11,7 @@ mod completion;
 mod config;
 mod herdr;
 mod jobs;
+mod legacy_migration;
 mod llm;
 mod logging;
 mod maintenance;
@@ -90,7 +91,7 @@ use std::process::Command as ProcessCommand;
 use std::sync::Mutex;
 use std::time::Duration;
 
-const POST_CLOSE_LOGO: &str = include_str!("../crabcode-logo.txt");
+const POST_CLOSE_LOGO: &str = include_str!("../ai48code-logo.txt");
 const ANSI_RESET: &str = "\x1b[0m";
 const ANSI_DIM: &str = "\x1b[2m";
 const EVENT_DRAIN_LIMIT: usize = 256;
@@ -351,7 +352,7 @@ fn format_post_close_message(
             reset = ANSI_RESET,
         ));
         msg.push_str(&format!(
-            "  {dim}{label_color}{:<10}{reset}{value_color}crabcode -s {}{reset}\n",
+            "  {dim}{label_color}{:<10}{reset}{value_color}ai48code -s {}{reset}\n",
             "Continue",
             info.session_id,
             dim = ANSI_DIM,
@@ -761,7 +762,7 @@ pub(crate) struct Args {
     #[arg(short = 'p', long = "print")]
     print_mode: bool,
 
-    /// Attach print mode or interactive attach to a remote crabcode host
+    /// Attach print mode or interactive attach to a remote ai48code host
     #[arg(long = "attach", value_name = "URL_OR_ALIAS")]
     attach: Option<String>,
 
@@ -834,7 +835,7 @@ enum Command {
         pair_code: Option<String>,
     },
 
-    /// Attach to a remote crabcode host
+    /// Attach to a remote ai48code host
     Attach {
         /// Host URL or remembered alias
         target: String,
@@ -843,13 +844,13 @@ enum Command {
     /// List remembered remote hosts
     Hosts,
 
-    /// Upgrade crabcode to the latest (or a specific) version
+    /// Upgrade ai48code to the latest (or a specific) version
     Upgrade {
         /// Target version (e.g. `0.0.12`) or `latest`
         target: Option<String>,
     },
 
-    /// Fetch and checkout a GitHub PR branch, then run crabcode
+    /// Fetch and checkout a GitHub PR branch, then run ai48code
     Pr {
         /// PR number to checkout
         number: u64,
@@ -954,11 +955,11 @@ enum JobsCommand {
 enum McpCommand {
     /// List configured MCP servers
     List,
-    /// Add an MCP server to the crabcode config.
+    /// Add an MCP server to the ai48code config.
     ///
     /// Remote servers use `--url`. Local servers pass the command after `--`.
-    /// Writes the project config (`.crabcode/crabcode.jsonc` by default).
-    /// `--global` writes the global crabcode config instead.
+    /// Writes the project config (`.ai48code/ai48code.jsonc` by default).
+    /// `--global` writes the global ai48code config instead.
     Add {
         /// Server name
         name: String,
@@ -1043,16 +1044,16 @@ fn read_print_mode_prompt(prompt: &str) -> Result<String> {
 }
 
 fn launch_remote_serve(request: app::RemoteLaunchRequest) -> Result<()> {
-    let exe = std::env::current_exe().context("failed to locate crabcode executable")?;
+    let exe = std::env::current_exe().context("failed to locate ai48code executable")?;
     let mut command = ProcessCommand::new(exe);
     command.arg("serve").arg("--bind").arg(request.bind);
     if let Some(pair_code) = request.pair_code {
         command.arg("--paircode").arg(pair_code);
     }
 
-    let status = command.status().context("failed to start crabcode serve")?;
+    let status = command.status().context("failed to start ai48code serve")?;
     if !status.success() {
-        anyhow::bail!("crabcode serve exited with {}", status);
+        anyhow::bail!("ai48code serve exited with {}", status);
     }
 
     Ok(())
@@ -1065,6 +1066,8 @@ async fn main() -> Result<()> {
     crate::aisdk::log::set_logger(|msg| {
         let _ = crate::logging::log(msg);
     });
+    // Move pre-rebrand `crabcode` config/state dirs before anything reads them.
+    crate::legacy_migration::run_startup_migration();
 
     if args.test_notification {
         send_test_notification()?;
@@ -1233,7 +1236,7 @@ async fn main() -> Result<()> {
             let prompt = args.prompt.join(" ");
             if prompt.trim().is_empty() {
                 eprintln!("Error: No prompt provided for remote print mode.");
-                eprintln!("Usage: crabcode -p --attach <URL_OR_ALIAS> \"<PROMPT>\"");
+                eprintln!("Usage: ai48code -p --attach <URL_OR_ALIAS> \"<PROMPT>\"");
                 std::process::exit(1);
             }
             let prompt = read_print_mode_prompt(&prompt)?;
@@ -1242,7 +1245,7 @@ async fn main() -> Result<()> {
 
         if !args.prompt.is_empty() {
             eprintln!("Error: --attach with a prompt requires -p.");
-            eprintln!("Usage: crabcode -p --attach <URL_OR_ALIAS> \"<PROMPT>\"");
+            eprintln!("Usage: ai48code -p --attach <URL_OR_ALIAS> \"<PROMPT>\"");
             std::process::exit(1);
         }
 
@@ -1253,7 +1256,7 @@ async fn main() -> Result<()> {
         let prompt = args.prompt.join(" ");
         if prompt.trim().is_empty() {
             eprintln!("Error: No prompt provided for print mode.");
-            eprintln!("Usage: crabcode -p \"<PROMPT>\"");
+            eprintln!("Usage: ai48code -p \"<PROMPT>\"");
             std::process::exit(1);
         }
         let prompt = read_print_mode_prompt(&prompt)?;
@@ -1304,7 +1307,7 @@ async fn main() -> Result<()> {
 
     // Skip blocking supports_keyboard_enhancement() CSI probe (Codex pattern).
     // Always push flags; terminals that ignore them are fine. Opt out via env.
-    let keyboard_enhancement = std::env::var_os("CRABCODE_DISABLE_KEYBOARD_ENHANCEMENT").is_none();
+    let keyboard_enhancement = std::env::var_os("AI48CODE_DISABLE_KEYBOARD_ENHANCEMENT").is_none();
     apply_terminal_enter_modes(&mut stdout, keyboard_enhancement)?;
 
     let backend = CrosstermBackend::new(stdout);
@@ -1364,12 +1367,12 @@ mod tests {
     #[test]
     fn permission_bypass_is_opt_in() {
         assert!(
-            !Args::try_parse_from(["crabcode"])
+            !Args::try_parse_from(["ai48code"])
                 .unwrap()
                 .dangerously_skip_permissions
         );
         assert!(
-            !Args::try_parse_from(["crabcode", "-p", "hi"])
+            !Args::try_parse_from(["ai48code", "-p", "hi"])
                 .unwrap()
                 .dangerously_skip_permissions
         );
@@ -1378,11 +1381,11 @@ mod tests {
     #[test]
     fn parses_permission_bypass_in_interactive_and_print_modes() {
         for flag in ["--dangerously-skip-permissions", "--yolo"] {
-            let args = Args::try_parse_from(["crabcode", flag]).unwrap();
+            let args = Args::try_parse_from(["ai48code", flag]).unwrap();
             assert!(args.dangerously_skip_permissions);
             assert!(!args.print_mode);
 
-            let args = Args::try_parse_from(["crabcode", "-p", "hi", flag]).unwrap();
+            let args = Args::try_parse_from(["ai48code", "-p", "hi", flag]).unwrap();
             assert!(args.dangerously_skip_permissions);
             assert!(args.print_mode);
             assert_eq!(args.prompt, vec!["hi"]);
@@ -1460,7 +1463,7 @@ mod tests {
     #[test]
     fn parses_model_after_print_prompt() {
         let args = Args::try_parse_from([
-            "crabcode",
+            "ai48code",
             "-p",
             "hi",
             "--model",
@@ -1475,7 +1478,7 @@ mod tests {
     #[test]
     fn parses_model_with_no_session_persistence_after_print_prompt() {
         let args = Args::try_parse_from([
-            "crabcode",
+            "ai48code",
             "-p",
             "hi",
             "--no-session-persistence",
@@ -1491,7 +1494,7 @@ mod tests {
 
     #[test]
     fn parses_short_model_alias() {
-        let args = Args::try_parse_from(["crabcode", "-p", "hi", "-m", "openai/gpt-5.2"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "-p", "hi", "-m", "openai/gpt-5.2"]).unwrap();
 
         assert_eq!(args.prompt, vec!["hi"]);
         assert_eq!(args.model.as_deref(), Some("openai/gpt-5.2"));
@@ -1500,7 +1503,7 @@ mod tests {
     #[test]
     fn parses_print_reasoning_effort_override() {
         let args =
-            Args::try_parse_from(["crabcode", "-p", "hi", "--reasoning-effort", "medium"]).unwrap();
+            Args::try_parse_from(["ai48code", "-p", "hi", "--reasoning-effort", "medium"]).unwrap();
 
         assert_eq!(
             args.reasoning_effort,
@@ -1510,7 +1513,7 @@ mod tests {
 
     #[test]
     fn parses_agent_override() {
-        let args = Args::try_parse_from(["crabcode", "-p", "hi", "--agent", "plan"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "-p", "hi", "--agent", "plan"]).unwrap();
 
         assert_eq!(args.agent.as_deref(), Some("plan"));
     }
@@ -1531,7 +1534,7 @@ mod tests {
 
     #[test]
     fn parses_serve_command() {
-        let args = Args::try_parse_from(["crabcode", "serve", "--bind", "0.0.0.0:8421"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "serve", "--bind", "0.0.0.0:8421"]).unwrap();
 
         match args.command {
             Some(Command::Serve { bind, pair_code }) => {
@@ -1544,7 +1547,7 @@ mod tests {
 
     #[test]
     fn parses_acp_command_with_workspace() {
-        let args = Args::try_parse_from(["crabcode", "acp", "--cwd", "/tmp/workspace"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "acp", "--cwd", "/tmp/workspace"]).unwrap();
 
         match args.command {
             Some(Command::Acp { cwd, login }) => {
@@ -1557,7 +1560,7 @@ mod tests {
 
     #[test]
     fn parses_acp_login_only_command() {
-        let args = Args::try_parse_from(["crabcode", "acp", "--cwd", "/tmp/workspace", "--login"])
+        let args = Args::try_parse_from(["ai48code", "acp", "--cwd", "/tmp/workspace", "--login"])
             .unwrap();
         assert!(matches!(
             args.command,
@@ -1570,14 +1573,14 @@ mod tests {
 
     #[test]
     fn parses_models_command_with_optional_provider() {
-        let args = Args::try_parse_from(["crabcode", "models", "openai"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "models", "openai"]).unwrap();
 
         match args.command {
             Some(Command::Models { provider }) => assert_eq!(provider.as_deref(), Some("openai")),
             other => panic!("expected models command, got {other:?}"),
         }
 
-        let args = Args::try_parse_from(["crabcode", "models"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "models"]).unwrap();
         match args.command {
             Some(Command::Models { provider }) => assert!(provider.is_none()),
             other => panic!("expected models command, got {other:?}"),
@@ -1587,7 +1590,7 @@ mod tests {
     #[test]
     fn parses_stats_command_and_compatible_options() {
         let args = Args::try_parse_from([
-            "crabcode",
+            "ai48code",
             "stats",
             "--days",
             "7",
@@ -1615,7 +1618,7 @@ mod tests {
             other => panic!("expected stats command, got {other:?}"),
         }
 
-        let args = Args::try_parse_from(["crabcode", "stats", "--models"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "stats", "--models"]).unwrap();
         assert!(matches!(
             args.command,
             Some(Command::Stats {
@@ -1628,21 +1631,21 @@ mod tests {
     #[test]
     fn generates_bash_completion() {
         let script = String::from_utf8(crate::completion::generate_script(Shell::Bash)).unwrap();
-        assert!(script.contains("_crabcode"));
+        assert!(script.contains("_ai48code"));
         assert!(script.contains("complete"));
-        assert!(script.contains("crabcode"));
+        assert!(script.contains("ai48code"));
     }
 
     #[test]
     fn generates_zsh_completion() {
         let script = String::from_utf8(crate::completion::generate_script(Shell::Zsh)).unwrap();
-        assert!(script.starts_with("#compdef crabcode"));
-        assert!(script.contains("_crabcode"));
+        assert!(script.starts_with("#compdef ai48code"));
+        assert!(script.contains("_ai48code"));
     }
 
     #[test]
     fn parses_completion_shell_and_install() {
-        let args = Args::try_parse_from(["crabcode", "completion", "zsh", "--install"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "completion", "zsh", "--install"]).unwrap();
         match args.command {
             Some(Command::Completion { shell, install }) => {
                 assert_eq!(shell, Some(Shell::Zsh));
@@ -1654,7 +1657,7 @@ mod tests {
 
     #[test]
     fn parses_completion_without_shell() {
-        let args = Args::try_parse_from(["crabcode", "completion"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "completion"]).unwrap();
         match args.command {
             Some(Command::Completion { shell, install }) => {
                 assert_eq!(shell, None);
@@ -1667,13 +1670,13 @@ mod tests {
     #[test]
     fn root_help_lists_completion() {
         let help = root_help().unwrap();
-        assert!(help.contains("Usage: crabcode"));
+        assert!(help.contains("Usage: ai48code"));
         assert!(help.contains("completion"));
         assert!(help.contains("Generate or install shell completions"));
         assert!(help.contains("stats"));
         assert!(help.contains("Show token usage and cost statistics"));
         assert!(help.contains("pr"));
-        assert!(help.contains("Fetch and checkout a GitHub PR branch, then run crabcode"));
+        assert!(help.contains("Fetch and checkout a GitHub PR branch, then run ai48code"));
         assert!(
             help.contains("serve        Host the current workspace for browser and CLI clients")
         );
@@ -1681,7 +1684,7 @@ mod tests {
 
     #[test]
     fn parses_serve_paircode() {
-        let args = Args::try_parse_from(["crabcode", "serve", "--paircode", "random"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "serve", "--paircode", "random"]).unwrap();
 
         match args.command {
             Some(Command::Serve { pair_code, .. }) => {
@@ -1693,7 +1696,7 @@ mod tests {
 
     #[test]
     fn parses_attach_command() {
-        let args = Args::try_parse_from(["crabcode", "attach", "http://127.0.0.1:8421"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "attach", "http://127.0.0.1:8421"]).unwrap();
 
         match args.command {
             Some(Command::Attach { target }) => assert_eq!(target, "http://127.0.0.1:8421"),
@@ -1703,7 +1706,7 @@ mod tests {
 
     #[test]
     fn parses_upgrade_command() {
-        let args = Args::try_parse_from(["crabcode", "upgrade"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "upgrade"]).unwrap();
 
         assert!(matches!(
             args.command,
@@ -1713,7 +1716,7 @@ mod tests {
 
     #[test]
     fn parses_upgrade_target() {
-        let args = Args::try_parse_from(["crabcode", "upgrade", "0.1.0"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "upgrade", "0.1.0"]).unwrap();
 
         match args.command {
             Some(Command::Upgrade { target }) => assert_eq!(target.as_deref(), Some("0.1.0")),
@@ -1723,7 +1726,7 @@ mod tests {
 
     #[test]
     fn parses_pr_command() {
-        let args = Args::try_parse_from(["crabcode", "pr", "123"]).unwrap();
+        let args = Args::try_parse_from(["ai48code", "pr", "123"]).unwrap();
 
         match args.command {
             Some(Command::Pr { number }) => assert_eq!(number, 123),
@@ -1734,7 +1737,7 @@ mod tests {
     #[test]
     fn parses_print_attach_flag() {
         let args = Args::try_parse_from([
-            "crabcode", "-p", "--attach", "devbox", "continue", "the", "refactor",
+            "ai48code", "-p", "--attach", "devbox", "continue", "the", "refactor",
         ])
         .unwrap();
 
@@ -1746,7 +1749,7 @@ mod tests {
     #[test]
     fn double_dash_keeps_model_like_tokens_in_prompt() {
         let args = Args::try_parse_from([
-            "crabcode",
+            "ai48code",
             "-p",
             "hi",
             "--",
@@ -1906,16 +1909,16 @@ async fn run_event_loop(
             had_input = true;
             let event = event::read()?;
 
-            if std::env::var_os("CRABCODE_MOUSE_TRACE").is_some() {
+            if std::env::var_os("AI48CODE_MOUSE_TRACE").is_some() {
                 if let event::Event::Mouse(mouse) = &event {
                     crate::emit_log!("Mouse event: {:?}", mouse);
                 }
             }
 
-            // Opt-in raw key trace: CRABCODE_KEY_TRACE=1 shows every key
+            // Opt-in raw key trace: AI48CODE_KEY_TRACE=1 shows every key
             // event as a toast (useful to see what a terminal actually
             // sends for combos like Cmd+Shift+Left).
-            if std::env::var_os("CRABCODE_KEY_TRACE").is_some() {
+            if std::env::var_os("AI48CODE_KEY_TRACE").is_some() {
                 if let event::Event::Key(key) = &event {
                     push_toast(Toast::new(
                         format!("Key: {:?}", key),
@@ -2124,7 +2127,7 @@ mod cli_parse_tests {
     #[test]
     fn mcp_add_parses_remote_url_and_headers() {
         let args = Args::try_parse_from([
-            "crabcode",
+            "ai48code",
             "mcp",
             "add",
             "context7",
@@ -2161,7 +2164,7 @@ mod cli_parse_tests {
     #[test]
     fn mcp_add_parses_local_command_after_double_dash() {
         let args = Args::try_parse_from([
-            "crabcode",
+            "ai48code",
             "mcp",
             "add",
             "everything",

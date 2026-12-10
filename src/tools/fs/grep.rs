@@ -106,6 +106,7 @@ impl ToolHandler for GrepTool {
         let mut output = Vec::new();
         let mut total_matches = 0usize;
         let mut matched_files = 0usize;
+        let mut skipped_sensitive = 0usize;
 
         if base.is_file() {
             if Self::include_matches(&include_pattern, &base, &base.parent().unwrap_or(&base)) {
@@ -153,6 +154,15 @@ impl ToolHandler for GrepTool {
                     continue;
                 }
 
+                // Matching lines would leak secret values, and directory searches
+                // bypass the per-file permission prompt. Skip regardless of ignore
+                // rules (which do not apply outside git repos or with
+                // include_ignored). Grepping the file directly still prompts.
+                if crate::tools::permission::is_sensitive_target(path) {
+                    skipped_sensitive += 1;
+                    continue;
+                }
+
                 let content = match std::fs::read(path) {
                     Ok(c) => c,
                     Err(_) => continue,
@@ -186,7 +196,7 @@ impl ToolHandler for GrepTool {
         }
 
         let truncated = total_matches > RESULT_LIMIT;
-        let result_text = if output.is_empty() {
+        let mut result_text = if output.is_empty() {
             "No matches found.".to_string()
         } else {
             let mut text = output.join("\n");
@@ -199,12 +209,19 @@ impl ToolHandler for GrepTool {
             }
             text
         };
+        if skipped_sensitive > 0 {
+            result_text.push_str(&format!(
+                "\n\n(Skipped {} sensitive file(s) such as .env or private keys; grep a specific file path to request access.)",
+                skipped_sensitive
+            ));
+        }
 
         Ok(ToolResult::new(format!("Grep: {}", pattern), result_text)
             .with_metadata("match_count", serde_json::json!(total_matches))
             .with_metadata("file_count", serde_json::json!(matched_files))
             .with_metadata("truncated", serde_json::json!(truncated))
-            .with_metadata("limit", serde_json::json!(RESULT_LIMIT)))
+            .with_metadata("limit", serde_json::json!(RESULT_LIMIT))
+            .with_metadata("skipped_sensitive", serde_json::json!(skipped_sensitive)))
     }
 }
 
@@ -230,7 +247,7 @@ mod tests {
 
     #[test]
     fn grep_blank_path_uses_workspace() {
-        let dir = unique_temp_dir("crabcode_grep_tool_blank_path_test");
+        let dir = unique_temp_dir("ai48code_grep_tool_blank_path_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
         std::fs::write(dir.join("job.rs"), "const LIMIT: usize = 100;")
             .expect("test file should be written");
@@ -246,8 +263,36 @@ mod tests {
     }
 
     #[test]
+    fn grep_directory_search_skips_sensitive_files_even_when_including_ignored() {
+        // No .git here, so ignore rules would not hide .env on their own.
+        let dir = unique_temp_dir("ai48code_grep_tool_sensitive_test");
+        std::fs::create_dir_all(dir.join("certs")).expect("temp dir should be created");
+        std::fs::write(dir.join(".env"), "API_KEY=super-secret").expect("write env");
+        std::fs::write(dir.join("certs/server.key"), "API_KEY=pem-material-xyz")
+            .expect("write key");
+        std::fs::write(dir.join("app.rs"), "let key = env(\"API_KEY\");").expect("write src");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.join(".env"), dir.join("alias.txt")).expect("symlink");
+
+        let result = tokio_test::block_on(GrepTool::new().execute(
+            json!({ "pattern": "API_KEY", "include_ignored": true }),
+            &tool_context_in(&dir),
+        ))
+        .expect("grep should succeed");
+
+        assert!(result.output.contains("app.rs:1"));
+        assert!(!result.output.contains("super-secret"));
+        assert!(!result.output.contains("pem-material-xyz"));
+        assert!(result.output.contains("Skipped"));
+        let expected_skipped = if cfg!(unix) { 3 } else { 2 };
+        assert_eq!(result.metadata["skipped_sensitive"], expected_skipped);
+        assert_eq!(result.metadata["file_count"], 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn grep_missing_root_returns_no_matches() {
-        let dir = unique_temp_dir("crabcode_grep_tool_missing_path_test");
+        let dir = unique_temp_dir("ai48code_grep_tool_missing_path_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
 
         let result = tokio_test::block_on(GrepTool::new().execute(

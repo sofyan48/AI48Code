@@ -274,6 +274,7 @@ pub enum OverlayFocus {
     ConnectDialog,
     ProviderOAuthFlow,
     ApiKeyInput,
+    CustomProviderForm,
     SuggestionsPopup,
     SessionsDialog,
     SessionRenameDialog,
@@ -970,6 +971,7 @@ pub struct App {
     file_actions: Option<FileActions>,
     pending_chat_message_click: Option<usize>,
     pub api_key_input: crate::ui::components::api_key_input::ApiKeyInput,
+    pub custom_provider_form: crate::ui::components::custom_provider_form::CustomProviderForm,
     provider_oauth_receiver: Option<tokio::sync::mpsc::UnboundedReceiver<ProviderOAuthTaskMessage>>,
     provider_oauth_in_progress: Option<OAuthProvider>,
     mcp_oauth_receiver: Option<tokio::sync::mpsc::UnboundedReceiver<McpOAuthTaskMessage>>,
@@ -992,7 +994,7 @@ pub struct App {
         Option<tokio::sync::mpsc::UnboundedReceiver<crate::update::UpdateCheckResult>>,
     /// Set once the lazy check has started (or been skipped) — one check per process.
     update_check_started: bool,
-    /// Background upgrade channel; `Some` while `crabcode upgrade` runs.
+    /// Background upgrade channel; `Some` while `ai48code upgrade` runs.
     upgrade_receiver: Option<tokio::sync::mpsc::UnboundedReceiver<crate::update::UpgradeOutcome>>,
     /// Guards against double-running the upgrade from repeated toast clicks.
     upgrade_in_progress: bool,
@@ -1241,6 +1243,7 @@ impl App {
             file_actions: None,
             pending_chat_message_click: None,
             api_key_input,
+            custom_provider_form: Default::default(),
             provider_oauth_receiver: None,
             provider_oauth_in_progress: None,
             mcp_oauth_receiver: None,
@@ -1516,7 +1519,7 @@ impl App {
         self.compaction = loaded_config.merged_config.compaction.clone();
         self.mcp = mcp_config;
         self.config_raw_merged = loaded_config.raw_merged;
-        self.skills_dirs = loaded_config.inventory.opencode_skills_dirs;
+        self.skills_dirs = loaded_config.inventory.skills_dirs;
         self.terminal_title_items = terminal_title_items;
         self.startup_hydrated = true;
         self.pending_model_override = None;
@@ -1731,7 +1734,7 @@ impl App {
             .and_then(|name| name.to_str())
             .map(str::trim)
             .filter(|name| !name.is_empty() && *name != "." && *name != "..")
-            .unwrap_or("crabcode");
+            .unwrap_or("ai48code");
 
         Self::truncate_terminal_title_part(name, 48)
     }
@@ -4312,6 +4315,22 @@ impl App {
                     crate::ui::components::api_key_input::InputAction::Continue => false,
                 }
             }
+            OverlayFocus::CustomProviderForm => {
+                use crate::ui::components::custom_provider_form::CustomProviderFormAction;
+                match self.custom_provider_form.handle_key_event(key) {
+                    CustomProviderFormAction::Submitted(submission) => {
+                        self.save_custom_provider(submission);
+                        true
+                    }
+                    CustomProviderFormAction::Cancelled => {
+                        self.overlay_focus = OverlayFocus::None;
+                        true
+                    }
+                    // The form owns every key while open so typing never
+                    // leaks into the chat input behind it.
+                    CustomProviderFormAction::Continue => true,
+                }
+            }
             OverlayFocus::SessionsDialog => {
                 let action = handle_sessions_dialog_key_event(&mut self.sessions_dialog_state, key);
                 match action {
@@ -5504,7 +5523,7 @@ impl App {
         if !matches!(mouse.kind, MouseEventKind::Moved) {
             self.note_user_activity();
         }
-        if std::env::var_os("CRABCODE_MOUSE_TRACE").is_some() {
+        if std::env::var_os("AI48CODE_MOUSE_TRACE").is_some() {
             crate::emit_log!(
                 "Handle mouse: kind={:?} modifiers={:?} col={} row={} base={:?} overlay={:?}",
                 mouse.kind,
@@ -6440,6 +6459,9 @@ impl App {
             (_, OverlayFocus::ApiKeyInput) => {
                 self.api_key_input.text_area.insert_str(&text);
             }
+            (_, OverlayFocus::CustomProviderForm) => {
+                self.custom_provider_form.insert_text(&text);
+            }
             (_, OverlayFocus::SuggestionsPopup) => {
                 if self.is_subagent_session_active() {
                     clear_suggestions(&mut self.suggestions_popup_state);
@@ -6979,8 +7001,8 @@ impl App {
     /// Lazy update check: once per process, after first paint. A fresh 24h
     /// cache shows the toast synchronously (no thread, no network); otherwise
     /// one blocking lookup runs off-thread. Check failures are silent.
-    /// `CRABCODE_FORCE_UPDATE_NOTICE` previews the toast with no network;
-    /// `CRABCODE_NO_UPDATE_CHECK` disables everything, including the preview.
+    /// `AI48CODE_FORCE_UPDATE_NOTICE` previews the toast with no network;
+    /// `AI48CODE_NO_UPDATE_CHECK` disables everything, including the preview.
     pub fn maybe_start_update_check(&mut self) {
         if self.update_check_started || self.update_check_receiver.is_some() {
             return;
@@ -7010,7 +7032,7 @@ impl App {
 
         let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
         self.update_check_receiver = Some(receiver);
-        crate::update::spawn_detached_update_worker("crabcode-update-check", sender, move || {
+        crate::update::spawn_detached_update_worker("ai48code-update-check", sender, move || {
             crate::update::check_and_cache(&current)
         });
     }
@@ -7050,7 +7072,7 @@ impl App {
         false
     }
 
-    /// Start `crabcode upgrade` off-thread after an explicit toast click.
+    /// Start `ai48code upgrade` off-thread after an explicit toast click.
     /// Retires the nudge first so it cannot double-run; the result arrives via
     /// [`Self::process_upgrade_events`] as `Updated · Restart to apply` or an
     /// error toast. No confirm dialog, no auto-restart, no forced exit.
@@ -7075,7 +7097,7 @@ impl App {
         // installer child is reparented if the TUI exits first and either
         // completes or fails silently — never a zombie under the TUI
         // (captured `output()` reaps while attached). No auto-restart.
-        crate::update::spawn_detached_update_worker("crabcode-upgrade", sender, move || {
+        crate::update::spawn_detached_update_worker("ai48code-upgrade", sender, move || {
             crate::upgrade::upgrade_noninteractive(None).map_err(|err| format!("{err:#}"))
         });
     }
@@ -7124,7 +7146,7 @@ impl App {
     }
 
     /// Clicking the `New version available · Upgrade` toast explicitly runs
-    /// `crabcode upgrade`. The whole toast is the Upgrade affordance. Other
+    /// `ai48code upgrade`. The whole toast is the Upgrade affordance. Other
     /// clicks on the toast are swallowed so they don't fall through to chat.
     fn handle_update_toast_mouse(&mut self, mouse: MouseEvent) -> bool {
         let hit = {
@@ -9991,6 +10013,13 @@ impl App {
                     return;
                 }
 
+                if selected_item.id == crate::ui::components::custom_provider_form::CONNECT_ITEM_ID
+                {
+                    self.custom_provider_form.show();
+                    self.overlay_focus = OverlayFocus::CustomProviderForm;
+                    return;
+                }
+
                 self.api_key_input.show(&selected_item.id);
                 self.overlay_focus = OverlayFocus::ApiKeyInput;
             }
@@ -10026,6 +10055,119 @@ impl App {
                     self.overlay_focus = OverlayFocus::None;
                 }
             },
+        }
+    }
+
+    /// Persists a provider from the custom OpenAI-compatible form: base URL to
+    /// the global ai48code config, API key to auth.json, then reloads config so
+    /// the provider is usable immediately. Errors keep the form open.
+    fn save_custom_provider(
+        &mut self,
+        submission: crate::ui::components::custom_provider_form::CustomProviderSubmission,
+    ) {
+        use crate::config::custom_provider::{
+            normalize_base_url, save_custom_provider, validate_provider_id, CustomProviderRequest,
+        };
+
+        if let Err(error) = validate_provider_id(&submission.id)
+            .and_then(|()| normalize_base_url(&submission.base_url).map(drop))
+        {
+            self.custom_provider_form.set_error(error.to_string());
+            return;
+        }
+
+        // Built-in catalog providers already have fixed endpoints; reusing their
+        // IDs would silently reroute them. Existing custom providers may be updated.
+        let custom_ids = crate::model::discovery::Discovery::new()
+            .map(|discovery| discovery.custom_provider_ids())
+            .unwrap_or_default();
+        let collides_with_builtin = self
+            .connect_dialog_state
+            .dialog
+            .items
+            .iter()
+            .any(|item| item.id == submission.id)
+            && !custom_ids.contains(&submission.id);
+        if collides_with_builtin {
+            self.custom_provider_form.set_error(format!(
+                "'{}' is a built-in provider. Choose a different ID.",
+                submission.id
+            ));
+            return;
+        }
+
+        let request = CustomProviderRequest {
+            id: submission.id.clone(),
+            name: submission.name.clone(),
+            base_url: submission.base_url.clone(),
+        };
+        let xdg_config_home = crate::config::configuration::xdg_config_home();
+        let config_path = match save_custom_provider(&request, &xdg_config_home) {
+            Ok(path) => path,
+            Err(error) => {
+                self.custom_provider_form.set_error(format!("{error:#}"));
+                return;
+            }
+        };
+
+        if let Some(api_key) = submission.api_key {
+            let saved = crate::persistence::AuthDAO::new().and_then(|auth| {
+                auth.set_provider(
+                    submission.id.clone(),
+                    crate::persistence::AuthConfig::Api { key: api_key },
+                )
+            });
+            if let Err(error) = saved {
+                self.custom_provider_form.set_error(format!(
+                    "Saved config, but storing the API key failed: {error:#}"
+                ));
+                return;
+            }
+        }
+
+        let cwd = std::path::PathBuf::from(&self.cwd);
+        let mut warning = None;
+        match crate::config::ConfigLoader::load_for(&cwd) {
+            Ok(loaded) => {
+                let merged = &loaded.merged_config;
+                if merged.disabled_providers.contains(&submission.id)
+                    || (!merged.enabled_providers.is_empty()
+                        && !merged.enabled_providers.contains(&submission.id))
+                {
+                    warning = Some(format!(
+                        "'{}' is excluded by disabled_providers/enabled_providers in your config",
+                        submission.id
+                    ));
+                }
+                self.apply_config_runtime(merged, cwd);
+                self.config_raw_merged = loaded.raw_merged;
+            }
+            Err(error) => {
+                warning = Some(format!("Saved, but reloading config failed: {error:#}"));
+            }
+        }
+
+        self.custom_provider_form.hide();
+        self.connect_dialog_state = init_connect_dialog();
+        self.connect_dialog_mode = ConnectDialogMode::ProviderSelection;
+        self.overlay_focus = OverlayFocus::None;
+
+        let label = submission.name.unwrap_or(submission.id);
+        let shown_path = crate::config::configuration::display_mcp_config_path(
+            &config_path,
+            &crate::config::configuration::discover_project_root(std::path::Path::new(&self.cwd)),
+        );
+        push_toast(Toast::new(
+            format!("Connected {label} ({shown_path}). Use /models to pick a model."),
+            ToastLevel::Success,
+            Some(std::time::Duration::from_secs(6)),
+        ));
+        if let Some(warning) = warning {
+            push_toast(Toast::new(
+                warning,
+                ToastLevel::Warning,
+                Some(std::time::Duration::from_secs(8)),
+            ));
         }
     }
 
@@ -13274,6 +13416,12 @@ impl App {
             self.api_key_input.render(f, size, &colors);
         }
 
+        if self.overlay_focus == OverlayFocus::CustomProviderForm
+            && self.custom_provider_form.is_visible()
+        {
+            self.custom_provider_form.render(f, size, &colors);
+        }
+
         if self.overlay_focus == OverlayFocus::SessionsDialog
             && self.sessions_dialog_state.dialog.is_visible()
         {
@@ -13820,7 +13968,7 @@ mod tests {
     use serde_json::json;
 
     /// Serializes the preview-flag env tests so concurrent cases cannot swap
-    /// `CRABCODE_FORCE_UPDATE_NOTICE` / `CRABCODE_NO_UPDATE_CHECK` mid-call.
+    /// `AI48CODE_FORCE_UPDATE_NOTICE` / `AI48CODE_NO_UPDATE_CHECK` mid-call.
     fn update_preview_env_lock() -> &'static std::sync::Mutex<()> {
         static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
         &LOCK
@@ -14273,6 +14421,7 @@ mod tests {
             file_actions: None,
             pending_chat_message_click: None,
             api_key_input: crate::ui::components::api_key_input::ApiKeyInput::new(),
+            custom_provider_form: Default::default(),
             provider_oauth_receiver: None,
             provider_oauth_in_progress: None,
             mcp_oauth_receiver: None,
@@ -15199,10 +15348,10 @@ mod tests {
         // the upgrade; the forced path returns before any background task, so
         // no tokio runtime is needed here.
         let _guard = update_preview_env_lock().lock().unwrap();
-        let prev_force = std::env::var("CRABCODE_FORCE_UPDATE_NOTICE").ok();
-        let prev_disable = std::env::var_os("CRABCODE_NO_UPDATE_CHECK");
-        std::env::set_var("CRABCODE_FORCE_UPDATE_NOTICE", "1");
-        std::env::remove_var("CRABCODE_NO_UPDATE_CHECK");
+        let prev_force = std::env::var("AI48CODE_FORCE_UPDATE_NOTICE").ok();
+        let prev_disable = std::env::var_os("AI48CODE_NO_UPDATE_CHECK");
+        std::env::set_var("AI48CODE_FORCE_UPDATE_NOTICE", "1");
+        std::env::remove_var("AI48CODE_NO_UPDATE_CHECK");
 
         let mut app = test_app();
         app.maybe_start_update_check();
@@ -15210,8 +15359,8 @@ mod tests {
         assert!(app.update_check_started);
         assert!(app.update_check_receiver.is_none());
 
-        restore_env_var("CRABCODE_FORCE_UPDATE_NOTICE", prev_force);
-        restore_env_os("CRABCODE_NO_UPDATE_CHECK", prev_disable);
+        restore_env_var("AI48CODE_FORCE_UPDATE_NOTICE", prev_force);
+        restore_env_os("AI48CODE_NO_UPDATE_CHECK", prev_disable);
         crate::get_toast_manager()
             .lock()
             .unwrap()
@@ -15221,10 +15370,10 @@ mod tests {
     #[test]
     fn disable_wins_over_forced_preview() {
         let _guard = update_preview_env_lock().lock().unwrap();
-        let prev_force = std::env::var("CRABCODE_FORCE_UPDATE_NOTICE").ok();
-        let prev_disable = std::env::var_os("CRABCODE_NO_UPDATE_CHECK");
-        std::env::set_var("CRABCODE_FORCE_UPDATE_NOTICE", "1");
-        std::env::set_var("CRABCODE_NO_UPDATE_CHECK", "1");
+        let prev_force = std::env::var("AI48CODE_FORCE_UPDATE_NOTICE").ok();
+        let prev_disable = std::env::var_os("AI48CODE_NO_UPDATE_CHECK");
+        std::env::set_var("AI48CODE_FORCE_UPDATE_NOTICE", "1");
+        std::env::set_var("AI48CODE_NO_UPDATE_CHECK", "1");
 
         // Helper-level precedence plus wiring: disabled short-circuits before
         // any fetch is spawned.
@@ -15235,8 +15384,8 @@ mod tests {
         assert!(app.update_check_started);
         assert!(app.update_check_receiver.is_none());
 
-        restore_env_var("CRABCODE_FORCE_UPDATE_NOTICE", prev_force);
-        restore_env_os("CRABCODE_NO_UPDATE_CHECK", prev_disable);
+        restore_env_var("AI48CODE_FORCE_UPDATE_NOTICE", prev_force);
+        restore_env_os("AI48CODE_NO_UPDATE_CHECK", prev_disable);
         crate::get_toast_manager()
             .lock()
             .unwrap()
@@ -17950,9 +18099,9 @@ mod tests {
     /// Opt-in offline replay of a JSON array of persistence::Message records.
     /// Never opens the live history database or polls a model request.
     #[tokio::test]
-    #[ignore = "set CRABCODE_SUBMIT_BENCH_MESSAGES to an exported session JSON"]
+    #[ignore = "set AI48CODE_SUBMIT_BENCH_MESSAGES to an exported session JSON"]
     async fn benchmark_long_session_submit() {
-        let path = std::env::var("CRABCODE_SUBMIT_BENCH_MESSAGES").unwrap();
+        let path = std::env::var("AI48CODE_SUBMIT_BENCH_MESSAGES").unwrap();
         let stored: Vec<crate::persistence::Message> =
             serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         let messages: Vec<crate::session::types::Message> = stored
@@ -19204,10 +19353,10 @@ mod tests {
         assert!(app.current_btw_entry().is_none());
 
         app.btw_entries
-            .push(BtwEntry::pending(None, "what is crabcode?".to_string()));
+            .push(BtwEntry::pending(None, "what is ai48code?".to_string()));
         assert_eq!(
             app.current_btw_entry().map(|entry| entry.question.as_str()),
-            Some("what is crabcode?")
+            Some("what is ai48code?")
         );
 
         assert!(app.dismiss_btw_panel());

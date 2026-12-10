@@ -23,7 +23,7 @@ brew install --cask wezterm@nightly
 
 ### Optional: nicer keys everywhere else
 
-Not needed for crabcode — kitty already covers it. Recommended anyway for a good WezTerm experience in shells and other TUIs (`Ctrl-A` / `Ctrl-E` / `Ctrl-U` are readline standards for line start / end / delete to start; `ALT-b/f` for word jumps):
+Not needed for AI48Code — kitty already covers it. Recommended anyway for a good WezTerm experience in shells and other TUIs (`Ctrl-A` / `Ctrl-E` / `Ctrl-U` are readline standards for line start / end / delete to start; `ALT-b/f` for word jumps):
 
 ```lua title=".wezterm.lua"
 { key = "LeftArrow", mods = "CMD", action = wezterm.action.SendKey({ key = "a", mods = "CTRL" }) },
@@ -52,7 +52,7 @@ No config needed. Ghostty sends `Cmd` + `Shift` + arrows through as-is, so line 
 ## Debugging keys
 
 ```sh
-CRABCODE_KEY_TRACE=1 crabcode
+AI48CODE_KEY_TRACE=1 ai48code
 ```
 
-Shows each key as a toast. Wrong modifiers = fix your terminal config, not crabcode.
+Shows each key as a toast. Wrong modifiers = fix your terminal config, not AI48Code.

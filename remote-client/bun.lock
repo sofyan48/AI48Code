@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "crabcode-remote-client",
+      "name": "ai48code-remote-client",
       "dependencies": {
         "@corvu/resizable": "^0.2.5",
         "@kobalte/core": "^0.13.11",

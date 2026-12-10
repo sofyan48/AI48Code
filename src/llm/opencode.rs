@@ -8,7 +8,7 @@ const CLIENT_VALUE: &str = "cli";
 /// OpenCode Go/Zen require a stable conversation id in `x-opencode-session`.
 ///
 /// Matches OpenCode's own client (`providerID.startsWith("opencode")`), but
-/// crabcode's request config stores the *display* name (`OpenCode Go`), so
+/// ai48code's request config stores the *display* name (`OpenCode Go`), so
 /// this is ASCII-case-insensitive. Also matches zen/go base URLs.
 /// `.devrefs/references/anomalyco/opencode/packages/opencode/src/session/llm/request.ts`
 pub(crate) fn is_opencode_provider(provider_name: &str) -> bool {

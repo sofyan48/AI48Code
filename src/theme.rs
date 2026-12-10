@@ -4,10 +4,19 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
+/// Maps theme IDs from before the AI48Code rebrand to their current names so
+/// configs and saved preferences that still say `crabcode-orange` keep working.
+pub fn canonical_theme_id(id: &str) -> &str {
+    match id {
+        "crabcode-orange" => "ai48code-orange",
+        other => other,
+    }
+}
+
 const BUNDLED_THEMES: &[(&str, &str)] = &[
     (
-        "crabcode-orange",
-        include_str!("themes/crabcode-orange.json"),
+        "ai48code-orange",
+        include_str!("themes/ai48code-orange.json"),
     ),
     ("groknight", include_str!("themes/groknight.json")),
     ("grokday", include_str!("themes/grokday.json")),
@@ -488,8 +497,8 @@ impl Theme {
 
     pub fn load_builtin_default() -> Self {
         Self::load_from_str(
-            include_str!("themes/crabcode-orange.json"),
-            "crabcode-orange",
+            include_str!("themes/ai48code-orange.json"),
+            "ai48code-orange",
         )
         .expect("embedded default theme must be valid")
     }
@@ -908,7 +917,7 @@ mod tests {
     #[test]
     fn bundled_themes_include_default_theme() {
         let themes = Theme::bundled_themes();
-        assert!(themes.iter().any(|theme| theme.id == "crabcode-orange"));
+        assert!(themes.iter().any(|theme| theme.id == "ai48code-orange"));
         assert!(themes.iter().any(|theme| theme.id == "ayu"));
     }
 

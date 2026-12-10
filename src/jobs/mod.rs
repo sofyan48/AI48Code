@@ -1,6 +1,6 @@
 //! Survive-quit background jobs: on-disk ledger + detached OS processes.
 //!
-//! No daemon. Jobs are keyed under `~/.local/state/crabcode/jobs/<id>/` and
+//! No daemon. Jobs are keyed under `~/.local/state/ai48code/jobs/<id>/` and
 //! filtered by project `workdir`. Interactive PTY jobs stay in-memory only.
 
 pub mod cli;
@@ -55,6 +55,6 @@ pub(crate) mod test_env {
 
     #[allow(dead_code)]
     pub fn data_dir(state: &TempState) -> PathBuf {
-        state.path().join("crabcode")
+        state.path().join("ai48code")
     }
 }

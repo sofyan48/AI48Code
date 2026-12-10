@@ -1,56 +1,44 @@
-# 🦀 crabcode
+# AI48Code
 
 A purely Rust-based AI CLI coding agent with a beautiful terminal UI for interactive "agentic engineering".
 
-> In the words of the buildwithpi.ai creators, 'There are many coding agents, this one is mine'.
->
-> It's OpenCode but in pure Rust 🦀 w/ my personal flavors.
->
-> ~ Carlo (Author)
-
-![Crabcode banner](_docs/[images]/crabcode_banner.jpg)
+AI48Code is a fork of [crabcode](https://github.com/sofyan48/AI48Code) by Carlo Taleon, distributed under the same [MIT License](LICENSE). It keeps its configuration standalone (`~/.config/ai48code/ai48code.jsonc`) and never reads config from other tools.
 
 ## Features
 
 - **Made with Rust** - Uses ratatui, crossterm and nucleo (fuzzy search), all fast tech.
 - **Notifications** - Sounds, desktop notifications, and terminal alert signals are built in.
-- **TPS, TTFT, Latency metrics** - Also wanted this in opencode, just made it built-in.
-- **Opens instantly** - one of my main motivations why I made this! :D Very lightweight after build.
+- **TPS, TTFT, Latency metrics** - Built in.
+- **Opens instantly** - Very lightweight after build.
 - **Terminal UI (TUI)** - Beautiful, responsive interface built with [ratatui](https://github.com/ratatui-org/ratatui)
-- **Built for the OpenCode user** - works out of the box w/ opencode themes, every UX, and some existing configs so you don't need to force your team to use crabcode.
-  - **Same UX** - carefully ported most of the good UX from OpenCode i.e. shortcuts, etc.
+- **OpenCode-compatible format** - Config, commands, and agents use the OpenCode file format, so existing files can be copied into `.ai48code/`.
   - **Agent System** - Switch between PLAN (read-only analysis) and BUILD (implementation) agents with Shift+Tab, and custom agents.
-  - **Multiple Model Support** - Works w/ the same models.dev support.
+  - **Multiple Model Support** - Works w/ the same models.dev support, plus custom OpenAI-compatible providers via `/connect`.
   - **Command System** - Intuitive commands: `/sessions`, `/new`, `/connect`, `/models`, `/exit` + custom commands.
   - **Session Management** - Create and manage multiple chat sessions
   - **Streaming Responses** - Real-time streaming of AI responses + websockets using OpenAI.
 
 ## Installation
 
-```sh
-brew install blankeos/tap/crabcode # Homebrew (macOS/Linux)
-npm install -g crabcode            # or npm
-bun install -g crabcode            # or bun
-cargo binstall crabcode            # or cargo-binstall (prebuilt binary, faster)
-cargo install crabcode             # or cargo (build from source)
-curl -sSL https://raw.githubusercontent.com/Blankeos/crabcode/main/install.sh | sh # or linux/macos (via curl)
-```
-
-### Upgrade
-
-Detects how you installed (brew / npm / bun / cargo / install.sh) and upgrades in place:
+Build and install from source:
 
 ```sh
-crabcode upgrade          # latest
-crabcode upgrade 0.0.12   # specific version
+cd remote-client && bun install && bun run build && cd ..
+cargo install --path . --locked
 ```
+
+This installs the `ai48code` binary into `~/.cargo/bin`.
+
+### Migrating from crabcode
+
+On first start, AI48Code moves `~/.config/crabcode`, `~/.local/state/crabcode` (credentials, sessions, preferences), and `~/.crabcode` to their `ai48code` names, and renames `crabcode.jsonc` to `ai48code.jsonc`. Nothing is moved if an `ai48code` directory already exists. Project `.crabcode/` folders are not touched; rename them to `.ai48code/` yourself.
 
 ## Quick Start
 
-1. Run crabcode:
+1. Run AI48Code:
 
    ```bash
-   crabcode
+   ai48code
    ```
 
 2. Configure your AI model:
@@ -63,44 +51,44 @@ crabcode upgrade 0.0.12   # specific version
 
 ## Usage
 
-It works (almost) exactly like OpenCode. Just opens faster, with some intuitive changes I like, here are most of them:
+It works (almost) exactly like OpenCode. Just opens faster, with some intuitive changes, here are most of them:
 
 - Opens instantly!
 - Sounds out-of-the-box + clean Desktop notifications!
 - Multiworkspace by default, can run like 3+ sessions in the same instance, just works like a webapp.
 - Ollama Local CLI connections works out-of-the-box.
 - My own remote implementation. Probably worse.
-- **ACP editor integration** - Run `crabcode acp` from compatible editors. See the [ACP capability matrix](_docs/acp.mdx).
+- **ACP editor integration** - Run `ai48code acp` from compatible editors. See the [ACP capability matrix](_docs/acp.mdx).
 - My own UX preferences:
   - Can click on `[Image #1]` tags to open them.
   - Which-key-like shortcuts using ctrl-x (+ a lot more shortcuts than OpenCode).
   - Lots of toolcall-shapes inspired by the actual Codex harness.
   - When switching models, you can press `⇆` to change thinking efforts.
-  - Copy on select is disabled by default. Copy is two-step in crabcode. Gets annoying in OpenCode, especially w/ clipboard history.
+  - Copy on select is disabled by default. Copy is two-step in AI48Code. Gets annoying in OpenCode, especially w/ clipboard history.
 
 ### Shell Completion
 
 ```sh
-crabcode completion zsh --install
+ai48code completion zsh --install
 ```
 
 Same for `bash`, `fish`, `elvish`, `powershell`. Restart the shell, then Tab.
 
-`--install` writes the script to the shell autoload path (`$XDG_DATA_HOME` / `$XDG_CONFIG_HOME` when set) and a small marked block in your rc (zsh/bash/elvish/powershell). Zsh autoloads on first Tab (`fpath` + `compdef`, no `source` of the script at startup). Fish autoloads from `~/.config/fish/completions` with no rc edit. Bash uses `~/.bashrc` if present, otherwise `~/.bash_profile`. PowerShell dotsources `"$HOME/..."`. If `.zshrc` has `alias cc=crabcode` (or similar), that name is included in the zsh script.
+`--install` writes the script to the shell autoload path (`$XDG_DATA_HOME` / `$XDG_CONFIG_HOME` when set) and a small marked block in your rc (zsh/bash/elvish/powershell). Zsh autoloads on first Tab (`fpath` + `compdef`, no `source` of the script at startup). Fish autoloads from `~/.config/fish/completions` with no rc edit. Bash uses `~/.bashrc` if present, otherwise `~/.bash_profile`. PowerShell dotsources `"$HOME/..."`. If `.zshrc` has `alias cc=ai48code` (or similar), that name is included in the zsh script.
 
-Without `--install`, the script is printed to stdout. `crabcode completion` with no shell uses `$SHELL` (zsh/fish/elvish/pwsh, else bash).
+Without `--install`, the script is printed to stdout. `ai48code completion` with no shell uses `$SHELL` (zsh/fish/elvish/pwsh, else bash).
 
-If you previously ran `crabcode completion >> ~/.zshrc`, re-run `--install` so that dump is stripped and replaced by the autoload hook.
+If you previously ran `ai48code completion >> ~/.zshrc`, re-run `--install` so that dump is stripped and replaced by the autoload hook.
 
 ### Pull Requests
 
-Fetch and checkout a GitHub pull request as `pr/<number>`, then start Crabcode in the checked-out worktree:
+Fetch and checkout a GitHub pull request as `pr/<number>`, then start AI48Code in the checked-out worktree:
 
 ```sh
-crabcode pr <number>
+ai48code pr <number>
 ```
 
-This command requires the authenticated [GitHub CLI](https://cli.github.com/). For pull requests from forks, Crabcode also adds the fork as a Git remote when needed and configures the local branch to track the contributor's branch.
+This command requires the authenticated [GitHub CLI](https://cli.github.com/). For pull requests from forks, AI48Code also adds the fork as a Git remote when needed and configures the local branch to track the contributor's branch.
 
 ### Agent Types
 
@@ -109,10 +97,10 @@ This command requires the authenticated [GitHub CLI](https://cli.github.com/). F
 
 ## Configuration
 
-Your credentials are stored in crabcode's state directory:
+Your credentials are stored in AI48Code's state directory:
 
-- Default: `~/.local/state/crabcode/auth.json`
-- With `XDG_STATE_HOME`: `$XDG_STATE_HOME/crabcode/auth.json`
+- Default: `~/.local/state/ai48code/auth.json`
+- With `XDG_STATE_HOME`: `$XDG_STATE_HOME/ai48code/auth.json`
 
 Read the [configuration docs here](/_docs/config/index.mdx).
 
@@ -121,7 +109,7 @@ Read the [configuration docs here](/_docs/config/index.mdx).
 > Will be powered by mostly [aisdk](https://github.com/lazy-hq/aisdk) + [models.dev](https://models.dev)
 > So **most of them** will work out of the box.
 
-I tried crabcode specifically for these providers:
+I tried AI48Code specifically for these providers:
 
 - [x] **openai** (both API key and OAuth, thank you OpenAI for supporting OSS harnesses!)
 - [x] **xAI / Grok** (API key and SuperGrok/X Premium OAuth, thank you xAI for openly supporting OSS harnesses: based on [OpenClaw](https://x.ai/news/grok-openclaw), [OpenCode](https://x.ai/news/grok-opencode), [KiloCode](https://x.ai/news/grok-kilocode), [Hermes](https://x.ai/news/grok-hermes))
@@ -146,17 +134,6 @@ I tried crabcode specifically for these providers:
 - Gemini - It's OAuth + also very unsure. So currently no.
 - Claude Code Subscription - Known to explicitly not like harnesses. So never will, sorry.
 
-## Performance
-
-Like any benchmark, please take this with a grain of salt. I have a cherry-picked benchmark for 1 purpose only: "Is crabcode at least as reliable as codex/opencode?". It's a useful feedback loop for my Crabcode trying to improve itself. We're honestly only chasing for at least: best parity if not better perf while having massively better TUI UX based on my personal preferences. Here is my most recent run (Jul 13, 2026):
-
-| Agent       | Score | Checks | Avg time | Est. tokens | Est. cost |
-| ----------- | ----: | -----: | -------: | ----------: | --------: |
-| 🦀 crabcode |  100% |  19/19 |    29.8s |        2768 |   $0.0094 |
-| 🔲 opencode |  100% |  19/19 |    34.9s |        4612 |   $0.0279 |
-| ⚛️ codex    |  100% |  19/19 |    33.7s |       36888 |   $0.3506 |
-
-CLI startup / first-frame / idle-CPU vs peers (hyperfine + PTY): see **[PERF.md](PERF.md)** (`just bench-perf`).
 
 ## Contributing
 

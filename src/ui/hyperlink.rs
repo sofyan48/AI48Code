@@ -652,7 +652,7 @@ fn is_clickable_filesystem_entry(path: &std::path::Path) -> bool {
     path.is_file() || path.is_dir()
 }
 
-/// `.crabcode` has no slash and no known extension, but it is a real directory.
+/// `.ai48code` has no slash and no known extension, but it is a real directory.
 fn is_existing_dot_path(path_text: &str) -> bool {
     let Some(name) = path_text.strip_prefix('.') else {
         return false;
@@ -819,7 +819,7 @@ mod tests {
             .collect::<Vec<_>>();
         samples.extend([
             "src/persistence".to_string(),
-            ".crabcode".to_string(),
+            ".ai48code".to_string(),
             "_docs/config".to_string(),
             "src/mcp/../aisdk".to_string(),
         ]);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare crabcode vs peer agent CLIs on startup + idle CPU.
+"""Compare ai48code vs peer agent CLIs on startup + idle CPU.
 
 Sections
   A) --version startup (hyperfine, lazygitrs-style)
@@ -8,7 +8,7 @@ Sections
 
 Examples
   just bench-perf
-  python3 scripts/bench-perf.py --agents crabcode,codex,grok,opencode
+  python3 scripts/bench-perf.py --agents ai48code,codex,grok,opencode
   python3 scripts/bench-perf.py --section version
   python3 scripts/bench-perf.py --section idle --settle 5 --sample 10
   python3 scripts/bench-perf.py --cwd /tmp --json-out /tmp/bench.json
@@ -42,18 +42,18 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-DEFAULT_AGENTS = ("crabcode", "codex", "grok", "opencode")
+DEFAULT_AGENTS = ("ai48code", "codex", "grok", "opencode")
 
 # argv to launch interactive TUI (no prompt / no print mode)
 AGENT_ARGV: dict[str, list[str]] = {
-    "crabcode": ["crabcode"],
+    "ai48code": ["ai48code"],
     "codex": ["codex"],
     "grok": ["grok"],
     "opencode": ["opencode"],
 }
 
 AGENT_VERSION_ARGV: dict[str, list[str]] = {
-    "crabcode": ["crabcode", "--version"],
+    "ai48code": ["ai48code", "--version"],
     "codex": ["codex", "--version"],
     "grok": ["grok", "--version"],
     "opencode": ["opencode", "--version"],
@@ -689,7 +689,7 @@ def print_summary(report: Report) -> None:
             best = rows[0].mean_ms or 1.0
             for v in rows:
                 ratio = (v.mean_ms or 0) / best
-                flag = " ←" if v.agent == "crabcode" else ""
+                flag = " ←" if v.agent == "ai48code" else ""
                 print(f"  {v.agent:10} {v.mean_ms:7.2f} ms   ({ratio:.2f}× best){flag}")
 
     if report.open:
@@ -701,15 +701,15 @@ def print_summary(report: Report) -> None:
             best = rows[0].first_frame_ms or 1.0
             for o in rows:
                 ratio = (o.first_frame_ms or 0) / best
-                flag = " ←" if o.agent == "crabcode" else ""
+                flag = " ←" if o.agent == "ai48code" else ""
                 print(f"  {o.agent:10} {o.first_frame_ms:7.1f} ms   ({ratio:.2f}× best){flag}")
 
     if report.idle:
         print()
         print("C) Idle CPU after settle (lower is better)")
         rows = [i for i in report.idle if i.cpu_mean is not None]
-        # Prefer crabcode on exact ties so the ← marker sits on the winner row.
-        rows.sort(key=lambda i: (round(i.cpu_mean or 1e9, 2), 0 if i.agent == "crabcode" else 1))
+        # Prefer ai48code on exact ties so the ← marker sits on the winner row.
+        rows.sort(key=lambda i: (round(i.cpu_mean or 1e9, 2), 0 if i.agent == "ai48code" else 1))
         if rows:
             best = rows[0].cpu_mean or 0.0
             for i in rows:
@@ -717,15 +717,15 @@ def print_summary(report: Report) -> None:
                     ratio_s = "tied" if (i.cpu_mean or 0) < 0.05 else f"+{i.cpu_mean:.1f}pp"
                 else:
                     ratio_s = f"{(i.cpu_mean or 0) / best:.2f}× best"
-                flag = " ←" if i.agent == "crabcode" else ""
+                flag = " ←" if i.agent == "ai48code" else ""
                 print(
                     f"  {i.agent:10} {i.cpu_mean:5.1f}% mean   "
                     f"p95={i.cpu_p95:5.1f}%  rss={i.rss_mean_mb:6.1f}MB   "
                     f"({ratio_s}){flag}"
                 )
 
-        crab = next((i for i in report.idle if i.agent == "crabcode" and i.cpu_mean is not None), None)
-        peers = [i for i in report.idle if i.agent != "crabcode" and i.cpu_mean is not None]
+        crab = next((i for i in report.idle if i.agent == "ai48code" and i.cpu_mean is not None), None)
+        peers = [i for i in report.idle if i.agent != "ai48code" and i.cpu_mean is not None]
         if crab and peers:
             # Treat <0.05% as floor noise on macOS ps.
             crab_cpu = crab.cpu_mean or 0.0
@@ -733,11 +733,11 @@ def print_summary(report: Report) -> None:
             if winners:
                 names = ", ".join(p.agent for p in winners)
                 print()
-                print(f"  verdict: crabcode loses idle-CPU to: {names}")
+                print(f"  verdict: ai48code loses idle-CPU to: {names}")
                 print("           aim: mean ≤ best peer (and ≪ 100% on Linux)")
             else:
                 print()
-                print("  verdict: crabcode best (or tied) on idle CPU ✓")
+                print("  verdict: ai48code best (or tied) on idle CPU ✓")
 
     print()
     print(f"host={report.host}  platform={report.platform}  cwd={report.cwd}")
@@ -780,8 +780,8 @@ def _cwd_label(cwd: str) -> str:
 
 
 def _idle_verdict(report: Report) -> str:
-    crab = next((i for i in report.idle if i.agent == "crabcode" and i.cpu_mean is not None), None)
-    peers = [i for i in report.idle if i.agent != "crabcode" and i.cpu_mean is not None]
+    crab = next((i for i in report.idle if i.agent == "ai48code" and i.cpu_mean is not None), None)
+    peers = [i for i in report.idle if i.agent != "ai48code" and i.cpu_mean is not None]
     if not crab or not peers:
         return "n/a (incomplete idle section)"
     crab_cpu = crab.cpu_mean or 0.0
@@ -789,7 +789,7 @@ def _idle_verdict(report: Report) -> str:
     if winners:
         names = " + ".join(p.agent for p in winners)
         return f"loses idle-CPU to {names} on this run. Aim: mean ≤ best peer (and ≪ 100% on Linux)."
-    return "crabcode best (or tied) on idle CPU."
+    return "ai48code best (or tied) on idle CPU."
 
 
 def format_latest_markdown(report: Report, version_runs: int | None) -> str:
@@ -823,11 +823,11 @@ def format_latest_markdown(report: Report, version_runs: int | None) -> str:
             mean = f"**{v.mean_ms:.2f} ms ± {v.stddev_ms:.2f}**" if v.agent == best.agent else f"{v.mean_ms:.2f} ms ± {v.stddev_ms:.2f}"
             lines.append(f"| {name} | {mean} | {v.min_ms:.2f} … {v.max_ms:.2f} |")
         lines.append("")
-        crab = next((v for v in rows if v.agent == "crabcode"), None)
-        if crab and best.agent == "crabcode" and best.mean_ms:
+        crab = next((v for v in rows if v.agent == "ai48code"), None)
+        if crab and best.agent == "ai48code" and best.mean_ms:
             parts: list[str] = []
             for v in rows:
-                if v.agent == "crabcode" or not v.mean_ms:
+                if v.agent == "ai48code" or not v.mean_ms:
                     continue
                 ratio = v.mean_ms / best.mean_ms
                 if v.agent == "opencode":
@@ -837,11 +837,11 @@ def format_latest_markdown(report: Report, version_runs: int | None) -> str:
                 else:
                     parts.append(f"**{ratio:.2f}×** than {v.agent}")
             if parts:
-                lines.append("crabcode is " + ", ".join(parts) + ".")
+                lines.append("ai48code is " + ", ".join(parts) + ".")
                 lines.append("")
         elif crab and best.mean_ms and crab.mean_ms:
             lines.append(
-                f"crabcode is **{crab.mean_ms / best.mean_ms:.2f}×** best "
+                f"ai48code is **{crab.mean_ms / best.mean_ms:.2f}×** best "
                 f"(best: {best.agent})."
             )
             lines.append("")
@@ -870,7 +870,7 @@ def format_latest_markdown(report: Report, version_runs: int | None) -> str:
 
     if any(i.cpu_mean is not None for i in report.idle):
         rows = [i for i in report.idle if i.cpu_mean is not None]
-        rows.sort(key=lambda i: (round(i.cpu_mean or 1e9, 2), 0 if i.agent == "crabcode" else 1))
+        rows.sort(key=lambda i: (round(i.cpu_mean or 1e9, 2), 0 if i.agent == "ai48code" else 1))
         best = rows[0]
         lines.append("### C) Idle CPU after settle (lower is better)")
         lines.append("")

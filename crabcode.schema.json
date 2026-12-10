@@ -94,7 +94,7 @@
             "suspend": {
               "type": "boolean",
               "default": false,
-              "description": "Leave the TUI, run `open` in the terminal, then restore crabcode. Use this for Helix and Neovim without a multiplexer."
+              "description": "Leave the TUI, run `open` in the terminal, then restore ai48code. Use this for Helix and Neovim without a multiplexer."
             },
             "text": {
               "anyOf": [
@@ -202,7 +202,7 @@
     },
     "MacosNotificationBackend": {
       "enum": [
-        "crabcode",
+        "ai48code",
         "osascript"
       ],
       "type": "string"
@@ -320,11 +320,11 @@
         },
         "macosBackend": {
           "$ref": "#/$defs/MacosNotificationBackend",
-          "default": "crabcode"
+          "default": "ai48code"
         },
         "macos_backend": {
           "$ref": "#/$defs/MacosNotificationBackend",
-          "default": "crabcode"
+          "default": "ai48code"
         }
       },
       "type": "object"
@@ -576,7 +576,7 @@
       ]
     },
     "tui": {
-      "description": "Crabcode terminal UI settings. compactMode takes precedence over the saved /compact-mode preference.",
+      "description": "AI48Code terminal UI settings. compactMode takes precedence over the saved /compact-mode preference.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -609,6 +609,6 @@
       "$ref": "#/$defs/FileActionsConfigFile"
     }
   },
-  "title": "CrabcodeConfigFile",
+  "title": "AI48CodeConfigFile",
   "type": "object"
 }

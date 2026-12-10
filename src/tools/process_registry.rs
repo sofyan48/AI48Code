@@ -397,7 +397,7 @@ impl ProcessRegistry {
         inner.jobs.insert(meta.id.clone(), job);
     }
 
-    /// Spawn a detached background job that survives crabcode quit.
+    /// Spawn a detached background job that survives ai48code quit.
     ///
     /// `cancel` is accepted for API compatibility but does **not** kill the child —
     /// background jobs are OS-detached and managed via the on-disk ledger.

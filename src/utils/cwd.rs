@@ -83,7 +83,7 @@ fn resolve_current_dir(
                     }
 
                     return Err(anyhow!(
-                        "Failed to determine current directory. The process current directory is unavailable ({err}), PWD points to a directory that does not exist or cannot be accessed: {}, and no fallback directory was available. Run `cd <existing-project-directory>` and start crabcode again.",
+                        "Failed to determine current directory. The process current directory is unavailable ({err}), PWD points to a directory that does not exist or cannot be accessed: {}, and no fallback directory was available. Run `cd <existing-project-directory>` and start ai48code again.",
                         pwd.display()
                     ));
                 }
@@ -101,7 +101,7 @@ fn resolve_current_dir(
             }
 
             Err(anyhow!(
-                "Failed to determine current directory. The process current directory is unavailable ({err}), and no fallback directory was available. Run `cd <existing-project-directory>` and start crabcode again."
+                "Failed to determine current directory. The process current directory is unavailable ({err}), and no fallback directory was available. Run `cd <existing-project-directory>` and start ai48code again."
             ))
         }
     }
@@ -139,7 +139,7 @@ mod tests {
     #[test]
     fn current_dir_recovers_from_deleted_pwd_with_fallback() {
         let missing =
-            std::env::temp_dir().join(format!("crabcode-missing-cwd-{}", std::process::id()));
+            std::env::temp_dir().join(format!("ai48code-missing-cwd-{}", std::process::id()));
         let fallback = std::env::temp_dir();
         let cwd = resolve_current_dir(
             Err(io::Error::new(io::ErrorKind::NotFound, "missing cwd")),

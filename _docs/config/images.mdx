@@ -5,17 +5,17 @@ description: Work with image attachments and configure a vision-capable subagent
 
 # Image Attachments
 
-When you paste or autocomplete an image path, crabcode inserts a placeholder such as `[Image #1]`. The placeholder is rendered as interactive text: hovering changes the text color only, and clicking it shows [File Actions](/config/file-actions) to open it, reveal it in your file manager, or copy its absolute path.
+When you paste or autocomplete an image path, AI48Code inserts a placeholder such as `[Image #1]`. The placeholder is rendered as interactive text: hovering changes the text color only, and clicking it shows [File Actions](/config/file-actions) to open it, reveal it in your file manager, or copy its absolute path.
 
 Choosing Open for an image placeholder uses the same opener as file paths and binary links. See [File Actions config](/config/file-actions) to configure `fileActions.open` with a default application and ordered filename/text overrides.
 
 ## Vision subagent
 
-Some coding models can work with images only when another vision-capable model describes the image first. Crabcode ships a built-in `vlm-agent` subagent for that workflow instead of sending raw images to models that reject image input.
+Some coding models can work with images only when another vision-capable model describes the image first. AI48Code ships a built-in `vlm-agent` subagent for that workflow instead of sending raw images to models that reject image input.
 
 Configure the built-in subagent with a vision-capable model:
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "agent": {
     "vlm-agent": {
@@ -25,6 +25,6 @@ Configure the built-in subagent with a vision-capable model:
 }
 ```
 
-When the active model cannot receive raw images and `agent.vlm-agent.model` is configured, Crabcode exposes `vlm-agent` as an available subagent and includes the existing local image paths in the text prompt. The active model is instructed to call the `task` tool with `subagent_type: "vlm-agent"`; the subagent uses `view_image` directly on those paths and returns visual findings for the active model to use in its answer. During this fallback turn, the parent model is not given direct `view_image` access, so image inspection goes through `vlm-agent` instead of the parent guessing a path.
+When the active model cannot receive raw images and `agent.vlm-agent.model` is configured, AI48Code exposes `vlm-agent` as an available subagent and includes the existing local image paths in the text prompt. The active model is instructed to call the `task` tool with `subagent_type: "vlm-agent"`; the subagent uses `view_image` directly on those paths and returns visual findings for the active model to use in its answer. During this fallback turn, the parent model is not given direct `view_image` access, so image inspection goes through `vlm-agent` instead of the parent guessing a path.
 
-If the active model cannot receive raw images and `agent.vlm-agent.model` is not configured, Crabcode shows a warning toast with the config hint and sends a text-only note instead of making a failing image request.
+If the active model cannot receive raw images and `agent.vlm-agent.model` is not configured, AI48Code shows a warning toast with the config hint and sends a text-only note instead of making a failing image request.

@@ -49,15 +49,15 @@ impl ToastLevel {
 }
 
 /// Ephemeral toast shown when a cached version check finds a newer release.
-/// Clicking it explicitly starts `crabcode upgrade`. Keep exact.
+/// Clicking it explicitly starts `ai48code upgrade`. Keep exact.
 pub const UPDATE_AVAILABLE_MESSAGE: &str = "New version available · Upgrade";
 
-/// Toast shown after `crabcode upgrade` finishes. Keep exact.
+/// Toast shown after `ai48code upgrade` finishes. Keep exact.
 pub const UPDATED_MESSAGE: &str = "Updated · Restart to apply";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToastAction {
-    /// Clicking the toast runs `crabcode upgrade` (no confirm, no auto-install).
+    /// Clicking the toast runs `ai48code upgrade` (no confirm, no auto-install).
     Upgrade,
 }
 
@@ -91,7 +91,7 @@ impl Toast {
             .with_action(ToastAction::Upgrade)
     }
 
-    /// Exact success toast after `crabcode upgrade` completes.
+    /// Exact success toast after `ai48code upgrade` completes.
     pub fn updated() -> Self {
         Self::new(UPDATED_MESSAGE, ToastLevel::Success, None)
     }

@@ -3,7 +3,7 @@ title: File Actions
 description: Open files, reveal them in your file manager, or copy their absolute paths, with recipes for your preferred editor.
 ---
 
-Choose what to do with a file before leaving crabcode.
+Choose what to do with a file before leaving AI48Code.
 
 # Click a file, choose an action
 
@@ -19,15 +19,15 @@ Use arrow keys or Tab to choose an action, then Enter. The shortcuts are `o` for
 
 Only **Open** is configurable. Reveal and Copy ignore opener overrides. Selection actions that open a file in an editor use the same opener selection. `open` is the only configurable namespace under `fileActions`.
 
-Without opener configuration, crabcode uses the detected Zed, VS Code, or Cursor integrated editor, preserving line and column jumps. If no integrated editor is detected, it uses the system default application. Standalone terminals such as WezTerm and Ghostty use that system default.
+Without opener configuration, AI48Code uses the detected Zed, VS Code, or Cursor integrated editor, preserving line and column jumps. If no integrated editor is detected, it uses the system default application. Standalone terminals such as WezTerm and Ghostty use that system default.
 
-Terminal editors can open a new multiplexer tab or terminal window, or suspend crabcode to edit in the same terminal. ACP-compatible editors can also host crabcode as a subprocess; that is a different integration: [ACP](/acp).
+Terminal editors can open a new multiplexer tab or terminal window, or suspend AI48Code to edit in the same terminal. ACP-compatible editors can also host AI48Code as a subprocess; that is a different integration: [ACP](/acp).
 
 ## Text-only routing
 
 Want source files in your editor, but images and binaries in their usual apps? Use `"system"` as the default and override text files:
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -43,13 +43,13 @@ Want source files in your editor, but images and binaries in their usual apps? U
 }
 ```
 
-This runs Neovim in crabcode's terminal for UTF-8 text and restores crabcode when you quit. Binary and non-UTF-8 files use system apps—no extension lists needed. For a separate editor tab or window, choose a recipe below instead.
+This runs Neovim in AI48Code's terminal for UTF-8 text and restores AI48Code when you quit. Binary and non-UTF-8 files use system apps—no extension lists needed. For a separate editor tab or window, choose a recipe below instead.
 
 ### Keep specific formats in viewers
 
 Some formats, like SVG, are text but better suited to a viewer. Add filename exceptions **before** `type:text`:
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -67,7 +67,7 @@ Some formats, like SVG, are text but better suited to a viewer. Add filename exc
 }
 ```
 
-You can add these exceptions to any recipe below, including Herdr. Rules run top to bottom; avoid `"*": "system"`, which would catch every text file too. System openers do not suspend crabcode.
+You can add these exceptions to any recipe below, including Herdr. Rules run top to bottom; avoid `"*": "system"`, which would catch every text file too. System openers do not suspend AI48Code.
 
 ## Editor recipes
 
@@ -75,12 +75,12 @@ The terminal-editor recipes use `"default": "system"` with a `type:text` overrid
 
 ### Direct terminal editor
 
-To run Helix or Neovim in crabcode's own terminal, suspend the TUI while editing:
+To run Helix or Neovim in AI48Code's own terminal, suspend the TUI while editing:
 
 <Tabs items={["Helix", "Neovim"]} groupId="terminal-editor" persist label="Direct terminal editor">
   <Tab value="Helix">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -99,7 +99,7 @@ To run Helix or Neovim in crabcode's own terminal, suspend the TUI while editing
   </Tab>
   <Tab value="Neovim">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -118,7 +118,7 @@ To run Helix or Neovim in crabcode's own terminal, suspend the TUI while editing
   </Tab>
 </Tabs>
 
-Suspension belongs to the text opener here. Opening an image or other non-text file does not suspend crabcode.
+Suspension belongs to the text opener here. Opening an image or other non-text file does not suspend AI48Code.
 
 ### WezTerm and Ghostty
 
@@ -133,7 +133,7 @@ Choose the editor to launch in the new tab:
 <Tabs items={["Helix", "Neovim"]} groupId="terminal-editor" persist label="WezTerm editor">
   <Tab value="Helix">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -149,7 +149,7 @@ Choose the editor to launch in the new tab:
   </Tab>
   <Tab value="Neovim">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -177,7 +177,7 @@ On macOS, Ghostty has no CLI to add a tab to the current window. `open -na` star
 <Tabs items={["Helix", "Neovim"]} groupId="terminal-editor" persist label="Ghostty macOS editor">
   <Tab value="Helix">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -193,7 +193,7 @@ On macOS, Ghostty has no CLI to add a tab to the current window. `open -na` star
   </Tab>
   <Tab value="Neovim">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -217,7 +217,7 @@ On Linux, launch the editor in a new Ghostty window:
 <Tabs items={["Helix", "Neovim"]} groupId="terminal-editor" persist label="Ghostty Linux editor">
   <Tab value="Helix">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -233,7 +233,7 @@ On Linux, launch the editor in a new Ghostty window:
   </Tab>
   <Tab value="Neovim">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -258,12 +258,12 @@ Choosing Open for a text file creates a new tab and runs Helix or Neovim there. 
 
 #### Herdr (recommended)
 
-Needs `jq`. Crabcode already reports agent status when `HERDR_PANE_ID` is set.
+Needs `jq`. AI48Code already reports agent status when `HERDR_PANE_ID` is set.
 
 <Tabs items={["Helix", "Neovim"]} groupId="terminal-editor" persist label="Herdr editor">
   <Tab value="Helix">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -279,7 +279,7 @@ Needs `jq`. Crabcode already reports agent status when `HERDR_PANE_ID` is set.
   </Tab>
   <Tab value="Neovim">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -300,7 +300,7 @@ Needs `jq`. Crabcode already reports agent status when `HERDR_PANE_ID` is set.
 <Tabs items={["Helix", "Neovim"]} groupId="terminal-editor" persist label="tmux editor">
   <Tab value="Helix">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -316,7 +316,7 @@ Needs `jq`. Crabcode already reports agent status when `HERDR_PANE_ID` is set.
   </Tab>
   <Tab value="Neovim">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -337,7 +337,7 @@ Needs `jq`. Crabcode already reports agent status when `HERDR_PANE_ID` is set.
 <Tabs items={["Helix", "Neovim"]} groupId="terminal-editor" persist label="Zellij editor">
   <Tab value="Helix">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -353,7 +353,7 @@ Needs `jq`. Crabcode already reports agent status when `HERDR_PANE_ID` is set.
   </Tab>
   <Tab value="Neovim">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -373,14 +373,14 @@ Needs `jq`. Crabcode already reports agent status when `HERDR_PANE_ID` is set.
 
 ### VS Code, Zed, Cursor
 
-When crabcode runs in a Zed, VS Code, or Cursor integrated terminal, choosing Open already opens in that window. You do not need `fileActions.open.default` unless you want to pin the command.
+When AI48Code runs in a Zed, VS Code, or Cursor integrated terminal, choosing Open already opens in that window. You do not need `fileActions.open.default` unless you want to pin the command.
 
 Images and binary links follow the same selection.
 
 <Tabs items={["Zed", "VS Code", "Cursor"]} groupId="gui-editor" persist label="GUI editor">
   <Tab value="Zed">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -393,7 +393,7 @@ Images and binary links follow the same selection.
   </Tab>
   <Tab value="VS Code">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -406,7 +406,7 @@ Images and binary links follow the same selection.
   </Tab>
   <Tab value="Cursor">
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -425,7 +425,7 @@ GUI editors can display images, so these defaults need no image override. Add [f
 
 `fileActions.open.default` is just a shell command. Any tool with CLI args works: a markdown previewer, a GUI you launch with `open -a`, a one-off script.
 
-```jsonc title="crabcode.jsonc"
+```jsonc title="ai48code.jsonc"
 {
   "fileActions": {
     "open": {
@@ -445,7 +445,7 @@ Configure opening under `fileActions.open`. Both the default and override values
 | ------------------------------------ | ------------------------------------------------------------------------------------- |
 | `"system"`                           | Open in the OS default application.                                                   |
 | Command string                       | Run a shell command with the file placeholders below; suspension defaults to `false`. |
-| `{ "open": "...", "suspend": true }` | Run the command in crabcode's own terminal, then restore the TUI when it exits.       |
+| `{ "open": "...", "suspend": true }` | Run the command in AI48Code's own terminal, then restore the TUI when it exits.       |
 
 `default` is used when no override matches. Omit it or set it to `null` to use a detected integrated editor, otherwise the system application. Each opener has its own `suspend` setting; overrides do not inherit it from the default. An explicit command failure is reported rather than opening another app.
 
@@ -471,7 +471,7 @@ Commands run through `sh -c` (`cmd /C` on Windows). `"system"` uses the native o
 | `{column}`, `{col}`                  | Column number, `1` if unknown                      |
 | `{location}`                         | Shell-quoted `path:line:column`                    |
 
-`{pathname}:{line}:{column}` stays one argument even with spaces in the path. If there is no path token, crabcode appends the quoted path.
+`{pathname}:{line}:{column}` stays one argument even with spaces in the path. If there is no path token, AI48Code appends the quoted path.
 
 ### Migrate from editor
 

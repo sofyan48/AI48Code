@@ -177,7 +177,7 @@ impl AcpProcess {
         let config = tempfile::tempdir().expect("config");
         let state = tempfile::tempdir().expect("state");
         // Valid session setup must not depend on live models.dev availability.
-        let cache = state.path().join("crabcode/cache");
+        let cache = state.path().join("ai48code/cache");
         std::fs::create_dir_all(&cache).expect("cache directory");
         std::fs::write(
             cache.join("models_dev_cache.json"),
@@ -189,7 +189,7 @@ impl AcpProcess {
             .unwrap(),
         )
         .expect("offline model fixture");
-        let mut child = Command::new(env!("CARGO_BIN_EXE_crabcode"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ai48code"))
             .args(["acp", "--cwd"])
             .arg(workspace)
             .current_dir(working_directory)
@@ -200,7 +200,7 @@ impl AcpProcess {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .expect("spawn crabcode acp");
+            .expect("spawn ai48code acp");
         let stdin = child.stdin.take().expect("stdin");
         let stdout = child.stdout.take().expect("stdout");
         let (line_tx, lines) = mpsc::channel();
@@ -302,7 +302,7 @@ fn initialize_over_stdio_and_shutdown_on_eof() {
     assert_eq!(response["jsonrpc"], "2.0");
     assert_eq!(response["id"], 1);
     assert_eq!(response["result"]["protocolVersion"], 1);
-    assert_eq!(response["result"]["agentInfo"]["name"], "crabcode");
+    assert_eq!(response["result"]["agentInfo"]["name"], "ai48code");
     assert_eq!(
         response["result"]["agentInfo"]["version"],
         env!("CARGO_PKG_VERSION")
@@ -332,7 +332,7 @@ fn initialize_advertises_modern_terminal_auth_over_stdio() {
             .as_array()
             .expect("auth methods");
         assert_eq!(methods.len(), 1);
-        assert_eq!(methods[0]["id"], "crabcode-login");
+        assert_eq!(methods[0]["id"], "ai48code-login");
         assert_eq!(methods[0]["type"], "terminal");
         assert_eq!(methods[0]["args"], serde_json::json!(["--login"]));
         assert!(methods[0].get("command").is_none());
@@ -358,7 +358,7 @@ fn initialize_advertises_registry_terminal_auth_over_stdio() {
         .as_array()
         .expect("auth methods");
     assert_eq!(methods.len(), 1);
-    assert_eq!(methods[0]["id"], "crabcode-login");
+    assert_eq!(methods[0]["id"], "ai48code-login");
     assert_eq!(
         methods[0]["_meta"]["terminal-auth"]["args"],
         serde_json::json!(["acp", "--login"])
@@ -398,7 +398,7 @@ fn login_with_piped_stdin_fails_promptly_without_protocol_output_or_secrets() {
     let config = tempfile::tempdir().expect("config");
     let state = tempfile::tempdir().expect("state");
     let secret = "acp-stdio-secret-must-never-be-printed";
-    let mut child = Command::new(env!("CARGO_BIN_EXE_crabcode"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ai48code"))
         .args(["acp", "--login", "--cwd"])
         .arg(workspace.path())
         .env("HOME", home.path())
@@ -409,7 +409,7 @@ fn login_with_piped_stdin_fails_promptly_without_protocol_output_or_secrets() {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("spawn crabcode acp --login");
+        .expect("spawn ai48code acp --login");
     // Keep the pipe open: login must reject non-TTY input, not wait for EOF or
     // accidentally start the stdio JSON-RPC server.
     let mut stdin = child.stdin.take().expect("stdin");
@@ -440,7 +440,7 @@ fn login_with_piped_stdin_fails_promptly_without_protocol_output_or_secrets() {
         "login must not expose credentials"
     );
     assert!(
-        !state.path().join("crabcode/auth.json").exists(),
+        !state.path().join("ai48code/auth.json").exists(),
         "rejected login must not persist credentials"
     );
 }
@@ -484,7 +484,7 @@ fn advertises_and_dispatches_commands_over_stdio() {
     // setup still needs a configured model. These commands never call a provider;
     // omitting baseURL also avoids custom-provider model discovery requests.
     std::fs::write(
-        workspace.path().join("crabcode.json"),
+        workspace.path().join("ai48code.json"),
         serde_json::json!({
             "model": "offline/chat",
             "enabled_providers": ["offline"],
@@ -498,7 +498,7 @@ fn advertises_and_dispatches_commands_over_stdio() {
         .to_string(),
     )
     .expect("offline workspace config");
-    let command_dir = workspace.path().join(".crabcode/commands");
+    let command_dir = workspace.path().join(".ai48code/commands");
     std::fs::create_dir_all(&command_dir).expect("command dir");
     std::fs::write(
         command_dir.join("wire-probe.md"),
@@ -510,7 +510,7 @@ Probe $ARGUMENTS !`printf wired > command-marker`
 "#,
     )
     .expect("custom command");
-    let skill_dir = workspace.path().join(".crabcode/skills/wire-skill");
+    let skill_dir = workspace.path().join(".ai48code/skills/wire-skill");
     std::fs::create_dir_all(&skill_dir).expect("skill dir");
     std::fs::write(
         skill_dir.join("SKILL.md"),
@@ -647,7 +647,7 @@ fn automatically_compacts_provider_usage_over_stdio() {
     let workspace = tempfile::tempdir().expect("workspace");
     let provider = MockCompactionProvider::start();
     std::fs::write(
-        workspace.path().join("crabcode.json"),
+        workspace.path().join("ai48code.json"),
         serde_json::json!({
             "model": "mock/chat",
             "enabled_providers": ["mock"],
@@ -869,7 +869,7 @@ fn provider_failure_reports_short_error_skips_compaction_and_recovers_over_stdio
     // A small context window puts the session over the auto-compaction threshold
     // as soon as the first turn is stored.
     std::fs::write(
-        workspace.path().join("crabcode.json"),
+        workspace.path().join("ai48code.json"),
         serde_json::json!({
             "model": "mock/mock-model",
             "enabled_providers": ["mock"],

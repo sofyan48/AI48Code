@@ -429,7 +429,7 @@ async fn wait_for_oauth_callback(listener: TcpListener, expected_state: &str) ->
             &mut socket,
             200,
             "Authorization Successful",
-            "You can close this window and return to crabcode.",
+            "You can close this window and return to AI48Code.",
             origin.as_deref(),
         )
         .await;

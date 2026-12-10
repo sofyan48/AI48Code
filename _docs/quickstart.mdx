@@ -1,78 +1,40 @@
 ---
 title: Quickstart
-description: Install crabcode, connect a provider, and start your first coding session.
+description: Install AI48Code, connect a provider, and start your first coding session.
 ---
 
 # Get from zero to coding
 
-Install crabcode, connect an AI provider, and ask it to help with your project.
+Install AI48Code, connect an AI provider, and ask it to help with your project.
 
 <Steps>
-  <Step title="Install crabcode">
+  <Step title="Install AI48Code">
 
-Choose one installation method:
-
-<Tabs items={["npm", "Bun", "Cargo binstall", "Cargo", "Shell"]} label="Installation method">
-  <Tab value="npm">
+Build and install from source (requires Rust and Bun):
 
 ```bash
-npm install -g crabcode
+cd remote-client && bun install && bun run build && cd ..
+cargo install --path . --locked
 ```
 
-  </Tab>
-  <Tab value="Bun">
+This installs the `ai48code` binary into `~/.cargo/bin`. To update, pull the latest source and run the same commands again. `ai48code upgrade` is not available because AI48Code has no published release channel.
 
-```bash
-bun install -g crabcode
-```
-
-  </Tab>
-  <Tab value="Cargo binstall">
-
-Install a prebuilt binary with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall):
-
-```bash
-cargo binstall crabcode
-```
-
-  </Tab>
-  <Tab value="Cargo">
-
-Build from source with Cargo:
-
-```bash
-cargo install crabcode
-```
-
-  </Tab>
-  <Tab value="Shell">
-
-On Linux or macOS:
-
-```bash
-curl -sSL https://raw.githubusercontent.com/Blankeos/crabcode/main/install.sh | sh
-```
-
-  </Tab>
-</Tabs>
-
-> [!TIP]
-> Already installed? Run `crabcode upgrade` to get the latest release, then restart crabcode. It detects your installation method automatically. To install a specific version, use `crabcode upgrade 0.0.13` (version pinning is not supported for Homebrew installs).
+Upgrading from crabcode? On first start, AI48Code moves `~/.config/crabcode`, `~/.local/state/crabcode`, and `~/.crabcode` to their `ai48code` names, so your config, credentials, and sessions carry over. Rename project `.crabcode/` folders to `.ai48code/` yourself.
 
   </Step>
   <Step title="Open your project">
 
-In your terminal, change to your project directory and launch crabcode:
+In your terminal, change to your project directory and launch AI48Code:
 
 ```bash
 cd /path/to/your/project
-crabcode
+ai48code
 ```
 
   </Step>
   <Step title="Connect a provider">
 
-Run `/connect` inside crabcode and follow the prompts to connect a provider, such as OpenAI or Anthropic. Use `/models` to choose a model.
+Run `/connect` inside AI48Code and follow the prompts to connect a provider, such as OpenAI or Anthropic. For a self-hosted or third-party OpenAI-compatible API, pick **Custom OpenAI-compatible…** and enter its base URL. Use `/models` to choose a model.
 
   </Step>
   <Step title="Start your first session">
@@ -87,7 +49,7 @@ Type a request in the prompt, just as you would ask a teammate:
 </Step>
 </Steps>
 
-Custom slash commands can live in `.opencode/commands/` or `.crabcode/commands/`. crabcode reads the [OpenCode command format](https://opencode.ai/docs/commands/).
+Custom slash commands live in `.ai48code/commands/` (project) or `~/.config/ai48code/commands/` (global). AI48Code reads the [OpenCode command format](https://opencode.ai/docs/commands/).
 
 ---
 
@@ -99,17 +61,17 @@ Custom slash commands can live in `.opencode/commands/` or `.crabcode/commands/`
 `--yolo` is an alias of `--dangerously-skip-permissions`:
 
 ```bash
-crabcode --yolo                         # Interactive session
-crabcode -p --yolo "Run the test suite"  # Non-interactive execution
+ai48code --yolo                         # Interactive session
+ai48code -p --yolo "Run the test suite"  # Non-interactive execution
 ```
 
 Explicit `deny` rules, disabled tools, and agent tool restrictions still apply. Normal permission behavior remains the default; this flag only affects the current invocation and does not save a preference.
 
 The flag applies to local interactive and print modes, not remote `--attach`, `serve`, or ACP sessions.
 
-## Configure crabcode
+## Configure AI48Code
 
-crabcode uses JSONC (JSON with comments). Create a `crabcode.jsonc` in your project:
+AI48Code uses JSONC (JSON with comments). Create a `ai48code.jsonc` in your project:
 
 ```jsonc
 {
@@ -130,12 +92,12 @@ crabcode uses JSONC (JSON with comments). Create a `crabcode.jsonc` in your proj
 
 ### How config merging works
 
-crabcode reads up to four files (highest priority wins):
+AI48Code reads two files (the project file wins):
 
-1. OpenCode global (`~/.config/opencode/opencode.jsonc`)
-2. crabcode global (`~/.config/crabcode/crabcode.jsonc`)
-3. OpenCode local (`.opencode/opencode.jsonc` in your project)
-4. crabcode local (`crabcode.jsonc` in your project)
+1. AI48Code global (`~/.config/ai48code/ai48code.jsonc`)
+2. AI48Code local (`.ai48code/ai48code.jsonc` or `ai48code.jsonc` in your project)
+
+Config from other tools, such as OpenCode or Claude Code, is never loaded.
 
 Set your defaults globally, override per-project when needed. See the [full configuration reference](/config).
 
@@ -148,7 +110,7 @@ Click paths, image placeholders, and binary links to choose Open, Reveal, or Cop
 Start an ACP-compatible editor integration with:
 
 ```bash
-crabcode acp
+ai48code acp
 ```
 
 See [ACP Integration](/acp) for editor configuration and the current capability matrix.
@@ -158,17 +120,17 @@ See [ACP Integration](/acp) for editor configuration and the current capability 
 Print selectable models in `provider/model` format:
 
 ```bash
-crabcode models
-crabcode models openai
+ai48code models
+ai48code models openai
 ```
 
-The optional provider argument is an exact provider ID. This command uses the same local credentials, custom providers, free models, and runtime model catalog as crabcode.
+The optional provider argument is an exact provider ID. This command uses the same local credentials, custom providers, free models, and runtime model catalog as AI48Code.
 
 ---
 
 ## Common commands
 
-Once you're in crabcode:
+Once you're in AI48Code:
 
 | Command             | What it does                             |
 | ------------------- | ---------------------------------------- |
@@ -184,7 +146,7 @@ Once you're in crabcode:
 
 | What                        | Default                                               | With `XDG_STATE_HOME`                                  |
 | --------------------------- | ----------------------------------------------------- | ------------------------------------------------------ |
-| Credentials                 | `~/.local/state/crabcode/auth.json`                   | `$XDG_STATE_HOME/crabcode/auth.json`                   |
-| Preferences and Sessions    | `~/.local/state/crabcode/data.db`                     | `$XDG_STATE_HOME/crabcode/data.db`                     |
-| Model cache                 | `~/.local/state/crabcode/cache/models_dev_cache.json` | `$XDG_STATE_HOME/crabcode/cache/models_dev_cache.json` |
-| Bundled notification sounds | `~/.local/state/crabcode/sounds`                      | `$XDG_STATE_HOME/crabcode/sounds`                      |
+| Credentials                 | `~/.local/state/ai48code/auth.json`                   | `$XDG_STATE_HOME/ai48code/auth.json`                   |
+| Preferences and Sessions    | `~/.local/state/ai48code/data.db`                     | `$XDG_STATE_HOME/ai48code/data.db`                     |
+| Model cache                 | `~/.local/state/ai48code/cache/models_dev_cache.json` | `$XDG_STATE_HOME/ai48code/cache/models_dev_cache.json` |
+| Bundled notification sounds | `~/.local/state/ai48code/sounds`                      | `$XDG_STATE_HOME/ai48code/sounds`                      |

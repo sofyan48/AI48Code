@@ -1,27 +1,27 @@
 import { afterEach, expect, test } from 'bun:test'
 import { benchmarkPrompt, commandFor, modelForAgent } from './agents.ts'
 
-const originalCrabcodeCommand = process.env.BENCH_CRABCODE_CMD
-const originalCrabcodeBin = process.env.BENCH_CRABCODE_BIN
-const originalCrabcodeReasoning = process.env.BENCH_CRABCODE_REASONING
+const originalAI48CodeCommand = process.env.BENCH_AI48CODE_CMD
+const originalAI48CodeBin = process.env.BENCH_AI48CODE_BIN
+const originalAI48CodeReasoning = process.env.BENCH_AI48CODE_REASONING
 const originalGrokBuildCommand = process.env.BENCH_GROK_BUILD_CMD
 const originalGrokBuildBin = process.env.BENCH_GROK_BUILD_BIN
 
 afterEach(() => {
-  if (originalCrabcodeCommand === undefined) {
-    delete process.env.BENCH_CRABCODE_CMD
+  if (originalAI48CodeCommand === undefined) {
+    delete process.env.BENCH_AI48CODE_CMD
   } else {
-    process.env.BENCH_CRABCODE_CMD = originalCrabcodeCommand
+    process.env.BENCH_AI48CODE_CMD = originalAI48CodeCommand
   }
-  if (originalCrabcodeBin === undefined) {
-    delete process.env.BENCH_CRABCODE_BIN
+  if (originalAI48CodeBin === undefined) {
+    delete process.env.BENCH_AI48CODE_BIN
   } else {
-    process.env.BENCH_CRABCODE_BIN = originalCrabcodeBin
+    process.env.BENCH_AI48CODE_BIN = originalAI48CodeBin
   }
-  if (originalCrabcodeReasoning === undefined) {
-    delete process.env.BENCH_CRABCODE_REASONING
+  if (originalAI48CodeReasoning === undefined) {
+    delete process.env.BENCH_AI48CODE_REASONING
   } else {
-    process.env.BENCH_CRABCODE_REASONING = originalCrabcodeReasoning
+    process.env.BENCH_AI48CODE_REASONING = originalAI48CodeReasoning
   }
   if (originalGrokBuildCommand === undefined) {
     delete process.env.BENCH_GROK_BUILD_CMD
@@ -35,34 +35,34 @@ afterEach(() => {
   }
 })
 
-test('default crabcode benchmark command pins the requested model', () => {
-  delete process.env.BENCH_CRABCODE_CMD
-  delete process.env.BENCH_CRABCODE_BIN
+test('default ai48code benchmark command pins the requested model', () => {
+  delete process.env.BENCH_AI48CODE_CMD
+  delete process.env.BENCH_AI48CODE_BIN
 
-  const command = commandFor('crabcode', 'fix the fixture', 'openai/gpt-5.5')
+  const command = commandFor('ai48code', 'fix the fixture', 'openai/gpt-5.5')
 
   expect(command).toContain("-m 'openai/gpt-5.5'")
   expect(command).toContain("--reasoning-effort 'medium'")
   expect(command).toContain("'fix the fixture'")
 })
 
-test('crabcode benchmark command supports an explicit optimized binary', () => {
-  delete process.env.BENCH_CRABCODE_CMD
-  process.env.BENCH_CRABCODE_BIN = '/tmp/crabcode-release'
+test('ai48code benchmark command supports an explicit optimized binary', () => {
+  delete process.env.BENCH_AI48CODE_CMD
+  process.env.BENCH_AI48CODE_BIN = '/tmp/ai48code-release'
 
-  const command = commandFor('crabcode', 'fix the fixture', 'openai/gpt-5.5')
+  const command = commandFor('ai48code', 'fix the fixture', 'openai/gpt-5.5')
 
-  expect(command).toContain("'/tmp/crabcode-release'")
+  expect(command).toContain("'/tmp/ai48code-release'")
   expect(command).toContain("-m 'openai/gpt-5.5'")
   expect(command).toContain("--reasoning-effort 'medium'")
 })
 
-test('crabcode benchmark command supports a reasoning override', () => {
-  delete process.env.BENCH_CRABCODE_CMD
-  delete process.env.BENCH_CRABCODE_BIN
-  process.env.BENCH_CRABCODE_REASONING = 'low'
+test('ai48code benchmark command supports a reasoning override', () => {
+  delete process.env.BENCH_AI48CODE_CMD
+  delete process.env.BENCH_AI48CODE_BIN
+  process.env.BENCH_AI48CODE_REASONING = 'low'
 
-  const command = commandFor('crabcode', 'fix the fixture', 'openai/gpt-5.5')
+  const command = commandFor('ai48code', 'fix the fixture', 'openai/gpt-5.5')
 
   expect(command).toContain("--reasoning-effort 'low'")
 })

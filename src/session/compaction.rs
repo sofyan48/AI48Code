@@ -14,7 +14,7 @@ pub const DEFAULT_PRESERVE_RECENT_TOKENS: usize = 12_000;
 pub const MIN_COMPACTABLE_TOKENS: usize = 2_000;
 pub const DEFAULT_RESERVED_TOKENS: u32 = 20_000;
 pub const SUMMARY_PREFIX: &str = "Another language model started to solve this problem and produced a summary of its thinking process. You also have access to the state of the tools that were used by that language model. Use this to build on the work that has already been done and avoid duplicating work. Here is the summary produced by the other language model, use the information in this summary to assist with your own analysis:";
-pub const COMPACTION_MARKER_CONTENT: &str = "[crabcode:context-compacted]";
+pub const COMPACTION_MARKER_CONTENT: &str = "[ai48code:context-compacted]";
 
 const SUMMARIZATION_PROMPT: &str = r#"You are performing a CONTEXT CHECKPOINT COMPACTION. Create a handoff summary for another LLM that will resume the task.
 
@@ -407,7 +407,7 @@ pub fn apply_soft_compaction(
 
 /// Persist billed compaction tokens/cost on the synthetic summary message.
 ///
-/// OpenCode stores this on the `summary:true` assistant message. Crabcode's
+/// OpenCode stores this on the `summary:true` assistant message. AI48Code's
 /// summary is a user message; attaching a usage part here is what `stats` and
 /// the session footer already sum.
 pub fn attach_summary_usage(messages: &mut [Message], usage: RecordedUsage) {

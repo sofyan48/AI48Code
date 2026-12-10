@@ -457,7 +457,7 @@ impl ToolHandler for BashTool {
             id: "bash".to_string(),
             description: "Run shell commands with hybrid modes:\n\
 - mode=\"foreground\" (default): short non-interactive commands with timeout; stdin is closed (EOF on prompts).\n\
-- mode=\"background\": long-running servers/watchers (e.g. bun dev, cargo watch). NEVER use interactive for these. Returns a task_id immediately; manage with bash_output / bash_kill / bash_restart. Background jobs survive crabcode quit — humans can inspect them with `crabcode jobs list|logs|stop|restart`.\n\
+- mode=\"background\": long-running servers/watchers (e.g. bun dev, cargo watch). NEVER use interactive for these. Returns a task_id immediately; manage with bash_output / bash_kill / bash_restart. Background jobs survive ai48code quit — humans can inspect them with `ai48code jobs list|logs|stop|restart`.\n\
 - mode=\"interactive\": only when the user must type (npx prompts, ssh, password entry, pagers). Opens an embedded TTY dialog (Esc minimizes / parks the session; ctrl+] stops).\n\
 Prefer bash over the legacy terminal_session alias. Use bash_output/bash_kill/bash_restart to manage background jobs. Open the jobs list via WhichKey `j` (ctrl+x then j), ctrl+p \"Background Jobs\", or the bottom-right jobs chip.\n\
 For mode=background, pass description as a short 2–4 word name (e.g. \"Dev server\")."
@@ -491,7 +491,7 @@ For mode=background, pass description as a short 2–4 word name (e.g. \"Dev ser
                 },
                 ParameterSchema {
                     name: "description".to_string(),
-                    description: "Short 2–4 word job name for Jobs UI / `crabcode jobs list` (e.g. \"Dev server\"). Especially useful for mode=background.".to_string(),
+                    description: "Short 2–4 word job name for Jobs UI / `ai48code jobs list` (e.g. \"Dev server\"). Especially useful for mode=background.".to_string(),
                     required: false,
                     param_type: ParameterType::String,
                 },

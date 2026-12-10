@@ -10,4 +10,4 @@ export const DEFAULT_OUTPUT_USD_PER_MTOK = 10
 export const DEFAULT_BENCHMARK_DIR = join(REPO_ROOT, '.benchmarks')
 export const DEFAULT_REPORT_DIR = join(REPO_ROOT, 'benchmark-reports')
 /** All known harnesses. Default runs include every agent (binary must be installed). */
-export const DEFAULT_AGENTS: AgentName[] = ['crabcode', 'opencode', 'codex', 'grok-build']
+export const DEFAULT_AGENTS: AgentName[] = ['ai48code', 'opencode', 'codex', 'grok-build']

@@ -13,13 +13,13 @@ Always run fmt at the end of changes.
 ### Configuration Docs
 
 - **Location**: `_docs/config.mdx`
-- **Purpose**: Source-of-truth, human/AI-readable contract for `crabcode.json(c)`
+- **Purpose**: Source-of-truth, human/AI-readable contract for `ai48code.json(c)`
 
 ### SQLite Database
 
 - **Location**:
-  - Default: `~/.local/state/crabcode/data.db`
-  - With `XDG_STATE_HOME`: `$XDG_STATE_HOME/crabcode/data.db`
+  - Default: `~/.local/state/ai48code/data.db`
+  - With `XDG_STATE_HOME`: `$XDG_STATE_HOME/ai48code/data.db`
 - **Implementation**: `src/persistence/prefs.rs`
 - **Contents**: Stores user preferences including:
   - Model preferences (recent models, favorites, active model)
@@ -28,8 +28,8 @@ Always run fmt at the end of changes.
 ### Authentication Credentials
 
 - **Location**:
-  - Default: `~/.local/state/crabcode/auth.json`
-  - With `XDG_STATE_HOME`: `$XDG_STATE_HOME/crabcode/auth.json`
+  - Default: `~/.local/state/ai48code/auth.json`
+  - With `XDG_STATE_HOME`: `$XDG_STATE_HOME/ai48code/auth.json`
 - **Implementation**: `src/persistence/auth.rs`
 - **Format**: JSON with provider ID as keys
 - **Contents**: API keys and OAuth tokens for LLM providers
@@ -46,20 +46,20 @@ Always run fmt at the end of changes.
 ### MCP OAuth Credentials
 
 - **Location**:
-  - Default: `~/.local/state/crabcode/mcp-auth.json`
-  - With `XDG_STATE_HOME`: `$XDG_STATE_HOME/crabcode/mcp-auth.json`
-  - Test mode: `/tmp/crabcode_test_data/mcp-auth.json`
+  - Default: `~/.local/state/ai48code/mcp-auth.json`
+  - With `XDG_STATE_HOME`: `$XDG_STATE_HOME/ai48code/mcp-auth.json`
+  - Test mode: `/tmp/ai48code_test_data/mcp-auth.json`
 - **Implementation**: `src/mcp/credentials.rs`
 - **Format**: JSON keyed by `"{server_name}:{server_url}"`
 - **Contents**: rmcp `StoredCredentials` (access/refresh tokens) for remote MCP OAuth
-- **CLI**: `crabcode mcp auth <name>`, `crabcode mcp logout <name>`, `crabcode mcp list`
+- **CLI**: `ai48code mcp auth <name>`, `ai48code mcp logout <name>`, `ai48code mcp list`
 
 ### Models.dev API Cache
 
 - **Location**:
-  - Default: `~/.local/state/crabcode/cache/models_dev_cache.json`
-  - With `XDG_STATE_HOME`: `$XDG_STATE_HOME/crabcode/cache/models_dev_cache.json`
-  - Test mode: `/tmp/crabcode_test_cache/models_dev_cache.json`
+  - Default: `~/.local/state/ai48code/cache/models_dev_cache.json`
+  - With `XDG_STATE_HOME`: `$XDG_STATE_HOME/ai48code/cache/models_dev_cache.json`
+  - Test mode: `/tmp/ai48code_test_cache/models_dev_cache.json`
 - **TTL**: 24 hours (`CACHE_TTL_SECONDS = 86400`)
 - **Source**: `https://models.dev/api.json`
 - **Implementation**: `src/model/discovery.rs`
@@ -82,7 +82,7 @@ There are important code references that you can check. For that the `devrefs --
 
 ## aisdk (`src/aisdk/`)
 
-Dogfooded future crate: a generic multi-provider AI SDK (Vercel AI SDK / Rig spirit), not crabcode product code.
+Dogfooded future crate: a generic multi-provider AI SDK (Vercel AI SDK / Rig spirit), not AI48Code product code.
 
 When editing `src/aisdk/`, read [`src/aisdk/README.md`](src/aisdk/README.md) first. Update that README only if the change affects the public shape or boundary rules.
 

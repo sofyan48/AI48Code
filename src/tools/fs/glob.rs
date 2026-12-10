@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn glob_blank_path_uses_workspace() {
-        let dir = unique_temp_dir("crabcode_glob_tool_blank_path_test");
+        let dir = unique_temp_dir("ai48code_glob_tool_blank_path_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
         std::fs::write(dir.join("job.rs"), "x").expect("test file should be written");
 
@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     fn glob_missing_root_returns_no_matches() {
-        let dir = unique_temp_dir("crabcode_glob_tool_missing_path_test");
+        let dir = unique_temp_dir("ai48code_glob_tool_missing_path_test");
         std::fs::create_dir_all(&dir).expect("temp dir should be created");
 
         let result = tokio_test::block_on(GlobTool::new().execute(

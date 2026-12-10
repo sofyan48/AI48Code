@@ -1,6 +1,6 @@
 //! Persistent credential storage for remote MCP OAuth tokens.
 //!
-//! File: `$XDG_STATE_HOME/crabcode/mcp-auth.json` (default `~/.local/state/crabcode/mcp-auth.json`).
+//! File: `$XDG_STATE_HOME/ai48code/mcp-auth.json` (default `~/.local/state/ai48code/mcp-auth.json`).
 //! Keyed by `"{server_name}:{server_url}"` so a renamed URL does not reuse tokens.
 
 use anyhow::{Context, Result};
@@ -30,8 +30,8 @@ pub fn store_key(server_name: &str, server_url: &str) -> String {
 }
 
 pub fn store_path() -> PathBuf {
-    if cfg!(test) || std::env::var("CRABCODE_TEST_MODE").is_ok() {
-        PathBuf::from("/tmp/crabcode_test_data").join(CREDENTIALS_FILENAME)
+    if cfg!(test) || std::env::var("AI48CODE_TEST_MODE").is_ok() {
+        PathBuf::from("/tmp/ai48code_test_data").join(CREDENTIALS_FILENAME)
     } else {
         crate::persistence::get_data_dir().join(CREDENTIALS_FILENAME)
     }
@@ -317,7 +317,7 @@ mod tests {
     use super::*;
 
     fn isolated_env() {
-        std::env::set_var("CRABCODE_TEST_MODE", "1");
+        std::env::set_var("AI48CODE_TEST_MODE", "1");
         let path = store_path();
         let _ = std::fs::remove_file(&path);
         if let Some(parent) = path.parent() {

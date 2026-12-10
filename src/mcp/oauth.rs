@@ -9,7 +9,7 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-const CLIENT_NAME: &str = "crabcode";
+const CLIENT_NAME: &str = "ai48code";
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(10);
 const BROWSER_AUTH_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -106,7 +106,7 @@ fn registration_error(name: &str, server_url: &str, error: AuthError) -> anyhow:
         anyhow!(
             "{message}\n\n\
              Figma rejected client registration before browser authorization could start. \
-             Figma's remote MCP server only accepts approved MCP clients; Crabcode may need Figma approval.\n\
+             Figma's remote MCP server only accepts approved MCP clients; AI48Code may need Figma approval.\n\
              Client approval details: https://developers.figma.com/docs/figma-mcp-server/mcp-clients-issues/\n\
              Alternatively, if your Figma plan supports it, enable the desktop MCP server in Figma Dev Mode \
              and configure mcp.{name} with url: http://127.0.0.1:3845/mcp and oauth: false. \
@@ -118,7 +118,7 @@ fn registration_error(name: &str, server_url: &str, error: AuthError) -> anyhow:
             "{message}\n\n\
              The server rejected client registration before browser authorization could start. \
              Check whether the provider requires client approval or pre-registered OAuth credentials. \
-             If the provider issued credentials for Crabcode, configure mcp.{name}.oauth.clientId \
+             If the provider issued credentials for AI48Code, configure mcp.{name}.oauth.clientId \
              (and clientSecret if required), then retry authentication."
         )
     }
@@ -424,18 +424,18 @@ async fn accept_callback_with_action(
 }
 
 const CALLBACK_SUCCESS_HTML: &str = r#"<!DOCTYPE html>
-<html><head><title>crabcode</title></head>
+<html><head><title>ai48code</title></head>
 <body style="font-family:system-ui,sans-serif;text-align:center;padding:48px;">
 <h1>Authenticated</h1>
-<p>You can close this window and return to crabcode.</p>
+<p>You can close this window and return to ai48code.</p>
 <script>window.close();</script>
 </body></html>"#;
 
 const CALLBACK_FAILURE_HTML: &str = r#"<!DOCTYPE html>
-<html><head><title>crabcode</title></head>
+<html><head><title>ai48code</title></head>
 <body style="font-family:system-ui,sans-serif;text-align:center;padding:48px;">
 <h1>Authorization failed</h1>
-<p>You can close this window and try again from crabcode.</p>
+<p>You can close this window and try again from ai48code.</p>
 </body></html>"#;
 
 #[cfg(test)]

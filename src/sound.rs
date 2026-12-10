@@ -241,8 +241,8 @@ pub fn play_file(path: &Path) {
 
 /// Whether this process should attempt local audio playback.
 ///
-/// - `CRABCODE_SOUND=0|false|no|off` forces off
-/// - `CRABCODE_SOUND=1|true|yes|on` forces on (still requires a player binary)
+/// - `AI48CODE_SOUND=0|false|no|off` forces off
+/// - `AI48CODE_SOUND=1|true|yes|on` forces on (still requires a player binary)
 /// - otherwise probes once for a usable player / audio backend
 fn sound_playback_available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
@@ -284,7 +284,7 @@ fn detect_sound_playback_available() -> bool {
 }
 
 fn env_sound_override() -> Option<bool> {
-    let value = std::env::var("CRABCODE_SOUND").ok()?;
+    let value = std::env::var("AI48CODE_SOUND").ok()?;
     let normalized = value.trim().to_ascii_lowercase();
     match normalized.as_str() {
         "0" | "false" | "no" | "off" => Some(false),

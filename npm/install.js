@@ -45,7 +45,7 @@ function getPlatformInfo() {
     extension,
     binaryName,
     filename: `${BINARY_NAME}-${target}${extension}`,
-    url: `https://github.com/Blankeos/crabcode/releases/download/v${VERSION}/${BINARY_NAME}-${target}${extension}`,
+    url: `https://github.com/sofyan48/AI48Code/releases/download/v${VERSION}/${BINARY_NAME}-${target}${extension}`,
   };
 }
 
@@ -122,7 +122,7 @@ function logInstallFailure(error) {
   console.error("Installation failed:", message);
   console.error("\nYou can install crabcode directly using:");
   console.error(
-    'curl --proto "=https" --tlsv1.2 -LsSf https://github.com/Blankeos/crabcode/releases/latest/download/crabcode-installer.sh | sh',
+    'curl --proto "=https" --tlsv1.2 -LsSf https://github.com/sofyan48/AI48Code/releases/latest/download/crabcode-installer.sh | sh',
   );
 }
 

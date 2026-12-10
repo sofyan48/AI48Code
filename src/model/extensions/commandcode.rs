@@ -86,7 +86,7 @@ async fn augment_catalog(
         return false;
     }
 
-    if cfg!(test) || std::env::var("CRABCODE_TEST_MODE").is_ok() {
+    if cfg!(test) || std::env::var("AI48CODE_TEST_MODE").is_ok() {
         return false;
     }
 

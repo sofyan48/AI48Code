@@ -26,7 +26,8 @@ pub fn resolve_startup_theme(
         .as_deref()
         .or(prefs_theme_id)
         .map(str::trim)
-        .filter(|id| !id.is_empty());
+        .filter(|id| !id.is_empty())
+        .map(crate::theme::canonical_theme_id);
     let (themes, idx) = discover_themes(&xdg_config_home, &project_root, cwd, selected);
     let theme = themes
         .get(idx)
@@ -44,7 +45,7 @@ fn peek_config_theme_id(xdg_config_home: &Path, project_root: &Path) -> Option<S
         let Ok(value) = load_config_value(&source.path) else {
             continue;
         };
-        let filtered = filter_top_level(value, source.kind);
+        let filtered = filter_top_level(value);
         if let Some(id) = filtered.get("theme").and_then(|v| v.as_str()) {
             let id = id.trim();
             if !id.is_empty() {
@@ -76,19 +77,13 @@ pub fn discover_themes(
     layers.push(built_in);
 
     layers.push(list_json_files(
-        &xdg_config_home.join("opencode").join("themes"),
+        &xdg_config_home.join("ai48code").join("themes"),
     ));
     layers.push(list_json_files(
-        &xdg_config_home.join("crabcode").join("themes"),
-    ));
-    layers.push(list_json_files(
-        &project_root.join(".opencode").join("themes"),
-    ));
-    layers.push(list_json_files(
-        &project_root.join(".crabcode").join("themes"),
+        &project_root.join(".ai48code").join("themes"),
     ));
     if cwd != project_root {
-        layers.push(list_json_files(&cwd.join(".opencode").join("themes")));
+        layers.push(list_json_files(&cwd.join(".ai48code").join("themes")));
     }
 
     for files in layers {
@@ -190,16 +185,11 @@ fn parse_string_array(value: Option<&Value>) -> Vec<String> {
         .collect()
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SourceKind {
-    OpenCode,
-    Crabcode,
-}
-
+/// A ai48code config file. AI48Code only reads its own config files; configs
+/// owned by other tools (OpenCode, Claude Code, ...) are never loaded.
 #[derive(Debug, Clone)]
 struct SourceFile {
     label: &'static str,
-    kind: SourceKind,
     path: PathBuf,
 }
 
@@ -212,8 +202,8 @@ pub struct ConfigDiagnostics {
 
 #[derive(Debug, Clone, Default)]
 pub struct ConfigInventory {
-    pub opencode_agents: Vec<PathBuf>,
-    pub opencode_skills_dirs: Vec<PathBuf>,
+    pub agent_files: Vec<PathBuf>,
+    pub skills_dirs: Vec<PathBuf>,
     pub command_files: Vec<PathBuf>,
 }
 
@@ -232,13 +222,13 @@ pub enum TerminalNotificationCondition {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MacosNotificationBackend {
-    CrabcodeNotifier,
+    AI48CodeNotifier,
     Osascript,
 }
 
 impl Default for MacosNotificationBackend {
     fn default() -> Self {
-        Self::CrabcodeNotifier
+        Self::AI48CodeNotifier
     }
 }
 
@@ -315,7 +305,7 @@ impl Default for NotificationsConfig {
                 desktop: false,
             },
             terminal_condition: TerminalNotificationCondition::Unfocused,
-            macos_backend: MacosNotificationBackend::CrabcodeNotifier,
+            macos_backend: MacosNotificationBackend::AI48CodeNotifier,
         }
     }
 }
@@ -326,7 +316,7 @@ pub struct EditorConfig {
     /// `{pathname}` / `{path}` / `{filename}` (shell-quoted), `{pathname_raw}`,
     /// `{line}`, `{column}` / `{col}`, `{location}` (quoted `path:line:column`).
     pub open: Option<String>,
-    /// Leave the TUI, run `open` with the terminal, then restore crabcode.
+    /// Leave the TUI, run `open` with the terminal, then restore ai48code.
     pub suspend: bool,
     /// Content-detected UTF-8 text opener, after filename overrides and before `open`.
     pub text: Option<EditorOpener>,
@@ -724,7 +714,7 @@ impl ConfigLoader {
         let mut diagnostics = ConfigDiagnostics::default();
         let mut inventory = ConfigInventory::default();
 
-        discover_opencode_inventory(
+        discover_inventory(
             &xdg_config_home,
             &project_root,
             &mut inventory,
@@ -751,7 +741,7 @@ impl ConfigLoader {
                 }
             };
 
-            let filtered = filter_top_level(parsed, source.kind);
+            let filtered = filter_top_level(parsed);
             let base_dir = source
                 .path
                 .parent()
@@ -779,7 +769,7 @@ impl ConfigLoader {
         merged_config.instructions =
             load_instruction_files(&merged_config.instructions, &project_root, &mut diagnostics);
         let mut agent_definitions = crate::agent::definition::load_markdown_agent_definitions(
-            &inventory.opencode_agents,
+            &inventory.agent_files,
             &mut diagnostics.warnings,
         );
         let mut ignored_agent_warnings = Vec::new();
@@ -845,42 +835,36 @@ pub(crate) fn discover_project_root(cwd: &Path) -> PathBuf {
     }
 }
 
-fn discover_opencode_inventory(
+fn discover_inventory(
     xdg_config_home: &Path,
     project_root: &Path,
     inventory: &mut ConfigInventory,
     diagnostics: &mut ConfigDiagnostics,
 ) {
-    let global_opencode = xdg_config_home.join("opencode");
-    let global_crabcode = xdg_config_home.join("crabcode");
-    let local_opencode = project_root.join(".opencode");
-    let local_crabcode = project_root.join(".crabcode");
+    let global_ai48code = xdg_config_home.join("ai48code");
+    let local_ai48code = project_root.join(".ai48code");
 
     let mut agents = Vec::new();
-    agents.extend(list_md_files(&global_opencode.join("agents")));
-    agents.extend(list_md_files(&global_opencode.join("agent")));
-    agents.extend(list_md_files(&local_opencode.join("agents")));
-    agents.extend(list_md_files(&local_opencode.join("agent")));
+    for root in [&global_ai48code, &local_ai48code] {
+        agents.extend(list_md_files(&root.join("agents")));
+        agents.extend(list_md_files(&root.join("agent")));
+    }
     agents.sort();
     agents.dedup();
 
     if !agents.is_empty() {
         diagnostics
             .info
-            .push(format!("Discovered {} OpenCode agent files", agents.len()));
+            .push(format!("Discovered {} agent files", agents.len()));
     }
-    inventory.opencode_agents = agents;
+    inventory.agent_files = agents;
 
     let mut skills_dirs = Vec::new();
     for dir in [
-        global_opencode.join("skills"),
-        global_opencode.join("skill"),
-        global_crabcode.join("skills"),
-        global_crabcode.join("skill"),
-        local_opencode.join("skills"),
-        local_opencode.join("skill"),
-        local_crabcode.join("skills"),
-        local_crabcode.join("skill"),
+        global_ai48code.join("skills"),
+        global_ai48code.join("skill"),
+        local_ai48code.join("skills"),
+        local_ai48code.join("skill"),
     ] {
         if dir.is_dir() {
             skills_dirs.push(dir);
@@ -890,12 +874,11 @@ fn discover_opencode_inventory(
     skills_dirs.dedup();
 
     if !skills_dirs.is_empty() {
-        diagnostics.info.push(format!(
-            "Discovered {} OpenCode skills dirs",
-            skills_dirs.len()
-        ));
+        diagnostics
+            .info
+            .push(format!("Discovered {} skills dirs", skills_dirs.len()));
     }
-    inventory.opencode_skills_dirs = skills_dirs;
+    inventory.skills_dirs = skills_dirs;
 }
 
 fn load_custom_commands(
@@ -955,20 +938,12 @@ struct CommandLayer {
 fn command_layers(xdg_config_home: &Path, project_root: &Path, home: &Path) -> Vec<CommandLayer> {
     vec![
         CommandLayer {
-            label: "OpenCode global",
-            dirs: vec![xdg_config_home.join("opencode"), home.join(".opencode")],
+            label: "AI48Code global",
+            dirs: vec![xdg_config_home.join("ai48code"), home.join(".ai48code")],
         },
         CommandLayer {
-            label: "Crabcode global",
-            dirs: vec![xdg_config_home.join("crabcode"), home.join(".crabcode")],
-        },
-        CommandLayer {
-            label: "OpenCode local",
-            dirs: vec![project_root.join(".opencode")],
-        },
-        CommandLayer {
-            label: "Crabcode local",
-            dirs: vec![project_root.join(".crabcode")],
+            label: "AI48Code local",
+            dirs: vec![project_root.join(".ai48code")],
         },
     ]
 }
@@ -984,7 +959,7 @@ fn merge_config_commands(
         Ok(v) => v,
         Err(_) => return,
     };
-    let filtered = filter_top_level(parsed, source.kind);
+    let filtered = filter_top_level(parsed);
     let Some(mut command_value) = filtered.get("command").cloned() else {
         return;
     };
@@ -1045,76 +1020,28 @@ fn list_md_files(dir: &Path) -> Vec<PathBuf> {
 fn resolve_sources(xdg_config_home: &Path, project_root: &Path) -> Result<Vec<SourceFile>> {
     let mut out = Vec::new();
 
-    let opencode_global = resolve_single_layer(
-        "OpenCode global",
-        SourceKind::OpenCode,
-        &[
-            xdg_config_home.join("opencode").join("opencode.jsonc"),
-            xdg_config_home.join("opencode").join("opencode.json"),
-            xdg_config_home.join("opencode.jsonc"),
-            xdg_config_home.join("opencode.json"),
-        ],
-    )?;
-    if let Some(path) = opencode_global {
+    if let Some(path) = resolve_single_layer(
+        "AI48Code global",
+        &global_config_candidates(xdg_config_home),
+    )? {
         out.push(SourceFile {
-            label: "OpenCode global",
-            kind: SourceKind::OpenCode,
+            label: "AI48Code global",
             path,
         });
     }
 
-    let crabcode_global = resolve_single_layer(
-        "Crabcode global",
-        SourceKind::Crabcode,
+    let ai48code_local = resolve_single_layer(
+        "AI48Code local",
         &[
-            xdg_config_home.join("crabcode").join("crabcode.jsonc"),
-            xdg_config_home.join("crabcode").join("crabcode.json"),
-            xdg_config_home.join("crabcode.jsonc"),
-            xdg_config_home.join("crabcode.json"),
+            project_root.join(".ai48code").join("ai48code.jsonc"),
+            project_root.join(".ai48code").join("ai48code.json"),
+            project_root.join("ai48code.jsonc"),
+            project_root.join("ai48code.json"),
         ],
     )?;
-    if let Some(path) = crabcode_global {
+    if let Some(path) = ai48code_local {
         out.push(SourceFile {
-            label: "Crabcode global",
-            kind: SourceKind::Crabcode,
-            path,
-        });
-    }
-
-    let opencode_local = resolve_single_layer(
-        "OpenCode local",
-        SourceKind::OpenCode,
-        &[
-            project_root.join(".opencode").join("opencode.jsonc"),
-            project_root.join(".opencode").join("opencode.json"),
-            project_root.join("opencode.jsonc"),
-            project_root.join("opencode.json"),
-        ],
-    )?;
-    if let Some(path) = opencode_local {
-        out.push(SourceFile {
-            label: "OpenCode local",
-            kind: SourceKind::OpenCode,
-            path,
-        });
-    }
-
-    let crabcode_local = resolve_single_layer(
-        "Crabcode local",
-        SourceKind::Crabcode,
-        &[
-            project_root.join(".crabcode").join("crabcode.jsonc"),
-            project_root.join(".crabcode").join("crabcode.json"),
-            project_root.join(".opencode").join("crabcode.jsonc"),
-            project_root.join(".opencode").join("crabcode.json"),
-            project_root.join("crabcode.jsonc"),
-            project_root.join("crabcode.json"),
-        ],
-    )?;
-    if let Some(path) = crabcode_local {
-        out.push(SourceFile {
-            label: "Crabcode local",
-            kind: SourceKind::Crabcode,
+            label: "AI48Code local",
             path,
         });
     }
@@ -1122,11 +1049,17 @@ fn resolve_sources(xdg_config_home: &Path, project_root: &Path) -> Result<Vec<So
     Ok(out)
 }
 
-fn resolve_single_layer(
-    label: &'static str,
-    _kind: SourceKind,
-    candidates: &[PathBuf],
-) -> Result<Option<PathBuf>> {
+/// Candidate locations for the global ai48code config, in lookup order.
+pub(crate) fn global_config_candidates(xdg_config_home: &Path) -> [PathBuf; 4] {
+    [
+        xdg_config_home.join("ai48code").join("ai48code.jsonc"),
+        xdg_config_home.join("ai48code").join("ai48code.json"),
+        xdg_config_home.join("ai48code.jsonc"),
+        xdg_config_home.join("ai48code.json"),
+    ]
+}
+
+fn resolve_single_layer(label: &'static str, candidates: &[PathBuf]) -> Result<Option<PathBuf>> {
     let existing: Vec<PathBuf> = candidates.iter().filter(|p| p.is_file()).cloned().collect();
     if existing.len() > 1 {
         let mut msg = format!(
@@ -1150,34 +1083,19 @@ fn load_config_value(path: &Path) -> Result<Value> {
         .with_context(|| format!("Invalid JSON/JSONC in {}", path.display()))?;
     Ok(v)
 }
-fn filter_top_level(value: Value, kind: SourceKind) -> Value {
+fn filter_top_level(value: Value) -> Value {
     let mut map = match value {
         Value::Object(m) => m,
         _ => return Value::Object(serde_json::Map::new()),
     };
 
-    let allow: BTreeSet<&'static str> = match kind {
-        SourceKind::OpenCode => opencode_allowed_keys(),
-        SourceKind::Crabcode => crabcode_allowed_keys(),
-    };
-
-    let ignore: BTreeSet<&'static str> = match kind {
-        SourceKind::OpenCode => opencode_ignored_keys(),
-        SourceKind::Crabcode => BTreeSet::new(),
-    };
-
-    map.retain(|k, _| {
-        let k = k.as_str();
-        if ignore.contains(k) {
-            return false;
-        }
-        allow.contains(k)
-    });
+    let allow = ai48code_allowed_keys();
+    map.retain(|k, _| allow.contains(k.as_str()));
 
     Value::Object(map)
 }
 
-fn opencode_allowed_keys() -> BTreeSet<&'static str> {
+fn ai48code_allowed_keys() -> BTreeSet<&'static str> {
     [
         "$schema",
         "agent",
@@ -1198,35 +1116,12 @@ fn opencode_allowed_keys() -> BTreeSet<&'static str> {
         "disabledProviders",
         "enabled_providers",
         "enabledProviders",
-    ]
-    .into_iter()
-    .collect()
-}
-
-fn crabcode_allowed_keys() -> BTreeSet<&'static str> {
-    let mut out = opencode_allowed_keys();
-    out.insert("theme");
-    out.insert("notifications");
-    out.insert("editor");
-    out.insert("fileActions");
-    out.insert("websearch");
-    out.insert("tui");
-    out
-}
-
-fn opencode_ignored_keys() -> BTreeSet<&'static str> {
-    [
-        "keybinds",
         "theme",
-        "share",
+        "notifications",
+        "editor",
+        "fileActions",
+        "websearch",
         "tui",
-        "server",
-        "plugin",
-        "tool",
-        "custom tools",
-        "custom_tools",
-        "customTools",
-        "sounds",
     ]
     .into_iter()
     .collect()
@@ -1467,7 +1362,10 @@ fn expand_path(arg: &str, base_dir: &Path) -> PathBuf {
     }
 }
 
-fn parse_merged_config(merged: &Value, diagnostics: &mut ConfigDiagnostics) -> MergedConfig {
+pub(crate) fn parse_merged_config(
+    merged: &Value,
+    diagnostics: &mut ConfigDiagnostics,
+) -> MergedConfig {
     let mut out = MergedConfig::default();
     let obj = match merged.as_object() {
         Some(o) => o,
@@ -1672,7 +1570,7 @@ fn looks_like_mcp_server(value: &Value) -> bool {
 }
 
 /// Winning config file for each MCP server name. Later sources replace earlier ones,
-/// matching config merge order: OpenCode global, crabcode global, OpenCode project, crabcode project.
+/// matching config merge order: ai48code global, then ai48code project.
 pub fn mcp_config_locations_for(cwd: &Path) -> BTreeMap<String, PathBuf> {
     let cwd = cwd.canonicalize().unwrap_or_else(|_| cwd.to_path_buf());
     mcp_config_locations(&xdg_config_home(), &discover_project_root(&cwd))
@@ -1911,7 +1809,7 @@ fn parse_mcp_timeout(
         None => None,
         Some(Value::Number(number)) => number.as_u64(),
         // OpenCode v2: `{ "startup", "request" | "catalog", "execution" }`.
-        // crabcode has one connect timeout, so only the startup/request budget applies.
+        // ai48code has one connect timeout, so only the startup/request budget applies.
         Some(Value::Object(map)) => map
             .get("startup")
             .or_else(|| map.get("request"))
@@ -3000,21 +2898,23 @@ fn parse_macos_notification_backend(
         if !value.is_null() {
             diagnostics
                 .warnings
-                .push(format!("{} must be \"crabcode\" or \"osascript\"", key));
+                .push(format!("{} must be \"ai48code\" or \"osascript\"", key));
         }
-        return MacosNotificationBackend::CrabcodeNotifier;
+        return MacosNotificationBackend::AI48CodeNotifier;
     };
 
     match value.trim().to_ascii_lowercase().as_str() {
-        "crabcode" | "crabcode-notifier" | "crabcode_notifier" | "notifier" | "native" => {
-            MacosNotificationBackend::CrabcodeNotifier
+        "ai48code" | "ai48code-notifier" | "ai48code_notifier" | "notifier" | "native"
+        // Pre-rebrand values keep working.
+        | "crabcode" | "crabcode-notifier" | "crabcode_notifier" => {
+            MacosNotificationBackend::AI48CodeNotifier
         }
         "osascript" | "script" => MacosNotificationBackend::Osascript,
         _ => {
             diagnostics
                 .warnings
-                .push(format!("{} must be \"crabcode\" or \"osascript\"", key));
-            MacosNotificationBackend::CrabcodeNotifier
+                .push(format!("{} must be \"ai48code\" or \"osascript\"", key));
+            MacosNotificationBackend::AI48CodeNotifier
         }
     }
 }
@@ -3048,7 +2948,7 @@ fn collect_unimplemented_keys(merged: &Value) -> Vec<String> {
         return Vec::new();
     };
 
-    let supported: BTreeSet<&'static str> = crabcode_allowed_keys();
+    let supported: BTreeSet<&'static str> = ai48code_allowed_keys();
     let implemented: BTreeSet<&'static str> = [
         "theme",
         "model",
@@ -3216,15 +3116,13 @@ mod tests {
     }
 
     #[test]
-    fn opencode_filter_keeps_small_model() {
-        let filtered = filter_top_level(
-            json!({
-                "small_model": "openai/gpt-4.1-mini",
-                "smallModel": "anthropic/claude-haiku",
-                "theme": "ignored"
-            }),
-            SourceKind::OpenCode,
-        );
+    fn filter_keeps_known_keys_and_drops_unknown_ones() {
+        let filtered = filter_top_level(json!({
+            "small_model": "openai/gpt-4.1-mini",
+            "smallModel": "anthropic/claude-haiku",
+            "theme": "kept",
+            "keybinds": { "leader": "ctrl+x" }
+        }));
 
         assert_eq!(
             filtered.get("small_model").and_then(Value::as_str),
@@ -3234,7 +3132,67 @@ mod tests {
             filtered.get("smallModel").and_then(Value::as_str),
             Some("anthropic/claude-haiku")
         );
-        assert!(filtered.get("theme").is_none());
+        assert_eq!(filtered.get("theme").and_then(Value::as_str), Some("kept"));
+        assert!(filtered.get("keybinds").is_none());
+    }
+
+    #[test]
+    fn opencode_config_files_are_never_loaded() {
+        let xdg = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let opencode_global = xdg.path().join("opencode");
+        std::fs::create_dir_all(&opencode_global).unwrap();
+        std::fs::write(
+            opencode_global.join("opencode.jsonc"),
+            r#"{ "provider": { "leaked": { "options": { "baseURL": "https://x/v1" } } } }"#,
+        )
+        .unwrap();
+        std::fs::write(project.path().join("opencode.json"), "{}").unwrap();
+        std::fs::create_dir_all(project.path().join(".opencode")).unwrap();
+        std::fs::write(project.path().join(".opencode/ai48code.jsonc"), "{}").unwrap();
+
+        let sources = resolve_sources(xdg.path(), project.path()).unwrap();
+        assert!(sources.is_empty(), "unexpected sources: {sources:?}");
+
+        let ai48code_global = xdg.path().join("ai48code");
+        std::fs::create_dir_all(&ai48code_global).unwrap();
+        std::fs::write(ai48code_global.join("ai48code.jsonc"), "{}").unwrap();
+        std::fs::write(project.path().join("ai48code.jsonc"), "{}").unwrap();
+
+        let labels: Vec<_> = resolve_sources(xdg.path(), project.path())
+            .unwrap()
+            .into_iter()
+            .map(|source| source.label)
+            .collect();
+        assert_eq!(labels, ["AI48Code global", "AI48Code local"]);
+    }
+
+    #[test]
+    fn agents_and_skills_are_discovered_only_from_ai48code_dirs() {
+        let xdg = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        for root in [
+            xdg.path().join("opencode"),
+            project.path().join(".opencode"),
+        ] {
+            std::fs::create_dir_all(root.join("agents")).unwrap();
+            std::fs::write(root.join("agents/foreign.md"), "# foreign").unwrap();
+            std::fs::create_dir_all(root.join("skills")).unwrap();
+        }
+        let ai48code_agents = xdg.path().join("ai48code/agents");
+        std::fs::create_dir_all(&ai48code_agents).unwrap();
+        std::fs::write(ai48code_agents.join("reviewer.md"), "# reviewer").unwrap();
+        std::fs::create_dir_all(project.path().join(".ai48code/skills")).unwrap();
+
+        let mut inventory = ConfigInventory::default();
+        let mut diagnostics = ConfigDiagnostics::default();
+        discover_inventory(xdg.path(), project.path(), &mut inventory, &mut diagnostics);
+
+        assert_eq!(inventory.agent_files, [ai48code_agents.join("reviewer.md")]);
+        assert_eq!(
+            inventory.skills_dirs,
+            [project.path().join(".ai48code/skills")]
+        );
     }
 
     #[test]
@@ -4084,7 +4042,7 @@ mod tests {
     #[test]
     fn file_actions_surface_and_schema_expose_canonical_shape() {
         let value = json!({"fileActions": {"open": {"default": "system", "overrides": {"*.svg": "system", "type:text": "my-editor {pathname}"}}}});
-        assert_eq!(filter_top_level(value.clone(), SourceKind::Crabcode), value);
+        assert_eq!(filter_top_level(value.clone()), value);
         assert!(collect_unimplemented_keys(&value).is_empty());
         let mut diagnostics = ConfigDiagnostics::default();
         let editor = parse_merged_config(&value, &mut diagnostics).editor;
@@ -4777,14 +4735,14 @@ mod tests {
     fn mcp_config_location_prefers_the_project_file_that_wins_the_merge() {
         let xdg = tempfile::tempdir().unwrap();
         let project = tempfile::tempdir().unwrap();
-        let global = xdg.path().join("crabcode/crabcode.jsonc");
+        let global = xdg.path().join("ai48code/ai48code.jsonc");
         fs::create_dir_all(global.parent().unwrap()).unwrap();
         fs::write(
             &global,
             r#"{ "mcp": { "servers": { "sentry": { "type": "remote", "url": "https://mcp.sentry.dev/mcp" } } } }"#,
         )
         .unwrap();
-        let local = project.path().join("opencode.jsonc");
+        let local = project.path().join("ai48code.jsonc");
         fs::write(
             &local,
             r#"{ "mcp": { "sentry": { "type": "remote", "url": "https://override.example/mcp" }, "gh_grep": { "url": "https://mcp.grep.app" } } }"#,
@@ -4796,7 +4754,7 @@ mod tests {
         assert_eq!(locations.get("gh_grep"), Some(&local));
         assert_eq!(
             display_mcp_config_path(&local, project.path()),
-            "Project · opencode.jsonc"
+            "Project · ai48code.jsonc"
         );
         assert!(display_mcp_config_path(&global, project.path()).starts_with("Global · "));
     }

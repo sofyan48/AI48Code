@@ -135,7 +135,7 @@ function PairOverlay(props: { pair: PairPanelController }) {
       <div class="fixed inset-0 z-[100] grid items-start justify-items-center bg-black/60 px-4 pt-[min(14vh,7rem)] pb-4">
         <form class={cx(PANEL_BASE, "w-[min(100%,28rem)] p-5")} onSubmit={pair.onSubmit}>
           <h1 class="m-0 text-[1.1rem] font-semibold text-[var(--text)]">Pair device</h1>
-          <p class="my-3 text-[var(--muted)] leading-relaxed">Enter the code printed by crabcode serve.</p>
+          <p class="my-3 text-[var(--muted)] leading-relaxed">Enter the code printed by ai48code serve.</p>
           <div class="grid grid-cols-[1fr_auto] gap-2 max-[560px]:grid-cols-1">
             <input
               class={cx(INPUT_BASE, "h-10 font-mono")}

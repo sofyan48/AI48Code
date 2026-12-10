@@ -11,9 +11,9 @@ pub struct Model {
     pub attachment: bool,
     /// Mirrors models.dev `structured_output`.
     pub structured_output: bool,
-    /// Crabcode-local availability flag for models usable without provider auth.
+    /// AI48Code-local availability flag for models usable without provider auth.
     pub free: bool,
-    /// Crabcode-local availability flag for runtime/local providers, e.g. Ollama.
+    /// AI48Code-local availability flag for runtime/local providers, e.g. Ollama.
     pub local: bool,
     /// Mirrors models.dev `reasoning_options`.
     pub reasoning_options: Vec<crate::model::reasoning::ReasoningOption>,

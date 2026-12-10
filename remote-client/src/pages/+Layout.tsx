@@ -5,7 +5,7 @@ import { useMetadata } from "vike-metadata-solid"
 import { REMOTE_CLIENT_VIEWPORT } from "./viewport-meta"
 
 useMetadata.setGlobalDefaults({
-  title: "CrabCode",
+  title: "AI48Code",
   viewport: {
     width: "device-width",
     initialScale: 1,
@@ -30,7 +30,7 @@ function syncViewportMeta() {
 }
 
 export default function Layout(props: { children: JSX.Element }) {
-  useMetadata({ title: "CrabCode" })
+  useMetadata({ title: "AI48Code" })
 
   onMount(() => {
     syncViewportMeta()
