@@ -264,6 +264,7 @@ pub fn agent_color(agent: &str, colors: &ThemeColors) -> ratatui::style::Color {
     match agent.to_ascii_lowercase().as_str() {
         // Match OpenCode visible-agent palette rotation for builtins:
         // secondary / accent / success / warning / primary / error / info
+        "auto" => colors.primary,
         "build" => colors.secondary,
         "plan" => colors.accent,
         "general" => colors.success,

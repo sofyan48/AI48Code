@@ -15753,6 +15753,9 @@ mod tests {
         assert_eq!(app.agent, "Plan");
 
         app.handle_keys(KeyEvent::new(KeyCode::BackTab, KeyModifiers::NONE));
+        assert_eq!(app.agent, "Auto");
+
+        app.handle_keys(KeyEvent::new(KeyCode::BackTab, KeyModifiers::NONE));
         assert_eq!(app.agent, "Build");
     }
 

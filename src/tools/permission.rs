@@ -597,12 +597,22 @@ impl ToolPermissions {
             .get(&agent_key)
             .map(Vec::as_slice)
             .unwrap_or(empty);
-        evaluate_permission_rules(
+        let agent_decision =
+            evaluate_permission_rules(permission_key, tool_id, patterns, &[agent_rules]);
+        let global_decision = evaluate_permission_rules(
             permission_key,
             tool_id,
             patterns,
-            &[self.permission_rules.as_slice(), agent_rules],
+            &[self.permission_rules.as_slice()],
         )
+        .filter(|decision| {
+            // Auto mode skips global edit approvals only; global denies and the
+            // sensitive/external/doom-loop guards still apply.
+            !(agent_key == crate::agent::definition::AUTO_AGENT_NAME
+                && permission_key.eq_ignore_ascii_case("edit")
+                && *decision == PermissionPolicyAction::Ask)
+        });
+        agent_decision.or(global_decision)
     }
 
     fn evaluate_guard_decision(
@@ -1618,6 +1628,120 @@ mod tests {
         );
         let _ = prompt.response_tx.send(PermissionResponse::Deny);
         assert!(pending.await.expect("preflight task").is_err());
+    }
+
+    /// Returns the prompt reason, or `None` when the call was allowed without one.
+    async fn preflight_prompt_reason(
+        perms: &ToolPermissions,
+        agent: &str,
+        tool_id: &str,
+        params: serde_json::Value,
+    ) -> Option<String> {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let pending = tokio::spawn({
+            let perms = perms.clone();
+            let agent = agent.to_string();
+            let tool_id = tool_id.to_string();
+            async move { perms.preflight(&agent, &tool_id, &params, Some(&tx)).await }
+        });
+        // The sender lives in the task, so `None` means it finished without prompting.
+        match rx.recv().await {
+            Some(ChunkMessage::PermissionRequest(prompt)) => {
+                let reason = prompt.reason.clone();
+                let _ = prompt.response_tx.send(PermissionResponse::Deny);
+                assert!(pending.await.expect("preflight task").is_err());
+                Some(reason)
+            }
+            None => {
+                let result = pending.await.expect("preflight task");
+                assert!(result.is_ok(), "{tool_id} was denied: {result:?}");
+                None
+            }
+            Some(_) => panic!("unexpected message for {tool_id}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn auto_mode_edits_without_global_edit_approval_but_keeps_guards() {
+        let rule = |permission: &str, action| PermissionRule {
+            permission: permission.to_string(),
+            pattern: "*".to_string(),
+            action,
+        };
+        let perms = ToolPermissions::new("/tmp/workspace").with_permission_rules(vec![
+            rule("edit", PermissionPolicyAction::Ask),
+            rule("bash", PermissionPolicyAction::Ask),
+        ]);
+        let ordinary = || serde_json::json!({ "file_path": "/tmp/workspace/src/main.rs" });
+
+        for tool in ["write", "edit", "apply_patch"] {
+            assert_eq!(
+                preflight_prompt_reason(&perms, "Auto", tool, ordinary()).await,
+                None,
+                "{tool}"
+            );
+        }
+        assert!(
+            preflight_prompt_reason(&perms, "build", "write", ordinary())
+                .await
+                .is_some_and(|reason| reason.contains("Permission config"))
+        );
+        assert!(preflight_prompt_reason(
+            &perms,
+            "auto",
+            "write",
+            serde_json::json!({ "file_path": "/tmp/workspace/.env" })
+        )
+        .await
+        .is_some_and(|reason| reason.contains("sensitive file")));
+        assert!(preflight_prompt_reason(
+            &perms,
+            "auto",
+            "write",
+            serde_json::json!({ "file_path": "/tmp/elsewhere/notes.md" })
+        )
+        .await
+        .is_some_and(|reason| reason.contains("outside working directory")));
+        assert!(preflight_prompt_reason(
+            &perms,
+            "auto",
+            "bash",
+            serde_json::json!({ "command": "cargo test" })
+        )
+        .await
+        .is_some_and(|reason| reason.contains("Permission config")));
+    }
+
+    #[tokio::test]
+    async fn auto_mode_respects_global_edit_deny_and_its_own_rules() {
+        let deny =
+            ToolPermissions::new("/tmp/workspace").with_permission_rules(vec![PermissionRule {
+                permission: "edit".to_string(),
+                pattern: "*".to_string(),
+                action: PermissionPolicyAction::Deny,
+            }]);
+        let params = serde_json::json!({ "file_path": "/tmp/workspace/src/main.rs" });
+        assert!(deny
+            .preflight("auto", "write", &params, None)
+            .await
+            .is_err());
+
+        let mut agent_rules = HashMap::new();
+        agent_rules.insert(
+            "auto".to_string(),
+            vec![PermissionRule {
+                permission: "edit".to_string(),
+                pattern: "*".to_string(),
+                action: PermissionPolicyAction::Ask,
+            }],
+        );
+        let own_ask =
+            ToolPermissions::new("/tmp/workspace").with_agent_permission_rules(agent_rules);
+        assert!(
+            preflight_prompt_reason(&own_ask, "auto", "write", params.clone())
+                .await
+                .is_some_and(|reason| reason.contains("Permission config"))
+        );
     }
 
     #[tokio::test]

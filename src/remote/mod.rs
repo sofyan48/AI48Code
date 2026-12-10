@@ -4053,7 +4053,10 @@ mod tests {
         let status = remote_status(&app, &host);
 
         assert!(warnings.is_empty());
-        assert_eq!(status.primary_agents, vec!["Build", "Designer", "Plan"]);
+        assert_eq!(
+            status.primary_agents,
+            vec!["Auto", "Build", "Designer", "Plan"]
+        );
     }
 
     #[test]

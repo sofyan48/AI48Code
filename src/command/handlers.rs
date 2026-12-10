@@ -1926,7 +1926,8 @@ mod tests {
     async fn test_registry_has_all_commands() {
         let registry = create_registry();
         let names = registry.get_command_names();
-        assert_eq!(names.len(), 25);
+        assert_eq!(names.len(), 26);
+        assert!(names.contains(&"graphify".to_string()));
         assert!(names.contains(&"git".to_string()));
         assert!(names.contains(&"tree".to_string()));
         assert!(names.contains(&"btw".to_string()));

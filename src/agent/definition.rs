@@ -346,8 +346,29 @@ pub fn load_markdown_agent_definitions(
     out
 }
 
+pub const AUTO_AGENT_NAME: &str = "auto";
+
 fn builtin_agents() -> Vec<AgentDefinition> {
     vec![
+        AgentDefinition {
+            name: AUTO_AGENT_NAME.to_string(),
+            description: "Auto mode. Full tool access; edits files in the workspace without asking, while sensitive files, paths outside the workspace, and configured shell approvals still prompt."
+                .to_string(),
+            mode: AgentMode::Primary,
+            mode_explicit: true,
+            hidden: false,
+            hidden_explicit: true,
+            model: None,
+            reasoning_effort: None,
+            reasoning_effort_explicit: false,
+            temperature: None,
+            top_p: None,
+            max_steps: None,
+            tools: Some(vec!["*".to_string()]),
+            permissions: Vec::new(),
+            task_permissions: Vec::new(),
+            instructions: None,
+        },
         AgentDefinition {
             name: "build".to_string(),
             description: "The default agent. Executes tools based on configured permissions."
@@ -978,7 +999,7 @@ fn normalize_agent_ref(name: &str) -> String {
 
 fn default_mode_for_agent(name: &str) -> AgentMode {
     match AgentDefinition::normalized_name(name).as_str() {
-        "build" | "plan" => AgentMode::Primary,
+        "auto" | "build" | "plan" => AgentMode::Primary,
         "general" | "explore" => AgentMode::Subagent,
         _ => AgentMode::All,
     }
