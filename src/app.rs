@@ -4972,7 +4972,10 @@ impl App {
             OverlayFocus::McpDialog => {
                 let action = handle_mcp_dialog_key_event(&mut self.mcp_dialog_state, key);
                 self.handle_mcp_dialog_action(action);
-                if !self.mcp_dialog_state.dialog.is_visible() {
+                // An action may hand focus to another overlay (e.g. the add form).
+                if self.overlay_focus == OverlayFocus::McpDialog
+                    && !self.mcp_dialog_state.dialog.is_visible()
+                {
                     self.overlay_focus = OverlayFocus::None;
                 }
                 true
@@ -6373,7 +6376,10 @@ impl App {
         } else if self.overlay_focus == OverlayFocus::McpDialog {
             let action = handle_mcp_dialog_mouse_event(&mut self.mcp_dialog_state, mouse);
             self.handle_mcp_dialog_action(action);
-            if !self.mcp_dialog_state.dialog.is_visible() {
+            // An action may hand focus to another overlay (e.g. the add form).
+            if self.overlay_focus == OverlayFocus::McpDialog
+                && !self.mcp_dialog_state.dialog.is_visible()
+            {
                 self.overlay_focus = OverlayFocus::None;
             }
         } else if self.overlay_focus == OverlayFocus::TimelineDialog {
@@ -15449,6 +15455,23 @@ mod tests {
             assert_eq!(app.overlay_focus, OverlayFocus::None, "{focus:?}");
             assert_eq!(app.input.get_text(), "keep this draft");
         }
+    }
+
+    #[tokio::test]
+    async fn mcp_add_row_opens_the_server_form_and_esc_returns_to_mcp() {
+        let mut app = test_app();
+        app.mcp_dialog_state = init_mcp_dialog("MCP", vec![]);
+        app.mcp_dialog_state.dialog.show();
+        app.overlay_focus = OverlayFocus::McpDialog;
+
+        app.handle_keys(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(app.overlay_focus, OverlayFocus::McpServerForm);
+        assert!(app.mcp_server_form.is_visible());
+
+        app.handle_keys(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert_eq!(app.overlay_focus, OverlayFocus::McpDialog);
+        assert!(!app.mcp_server_form.is_visible());
+        assert!(app.mcp_dialog_state.dialog.is_visible());
     }
 
     #[test]
