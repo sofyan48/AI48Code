@@ -2,6 +2,70 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0] - 2026-12-10
+
+### Bug Fixes
+
+- Preserve focus when opening server form by @sofyan48
+- Create missing sessions from chat view by @sofyan48
+- Keep sessions usable after provider failures (#72) by @yan-ad
+- Trigger automatic compaction from provider context usage (#64) by @yan-ad
+- Surface usable models and provider errors by @Blankeos
+- Qualify Command in Termux image picker (#63) by @letwir
+- Explain Figma OAuth registration denials (#73) by @yan-ad
+- Cut highlighted text with x by @Blankeos
+- Dim the backdrop behind title, copy, status, and remote dialogs by @Blankeos
+- Open a copy menu for clicked urls by @Blankeos
+- Recognize directory paths as file-action links by @Blankeos
+- Tighten rename dialog to match other dialogs by @Blankeos
+- Match options menu to dialog highlight and footer by @Blankeos
+- Preserve line breaks and blank lines when copying selected text by @Blankeos
+- Derive registry asset gate from tagged dist config by @Blankeos
+
+### Chores
+
+- Bump version to 0.1.0 by @sofyan48
+- Finish the AI48Code rebrand by @sofyan48
+
+### Features
+
+- Add remote server setup form by @sofyan48
+- Add Auto mode for workspace edits by @sofyan48
+- Add /graphify index and query command by @sofyan48
+- Expand Graphify workflows and config by @sofyan48
+- Add Graphify code search by @sofyan48
+- Expand project tree and Git controls by @sofyan48
+- Add keyboard controls to the Git panel by @sofyan48
+- Generate commit messages from staged diffs with ai by @sofyan48
+- Add a Git changes panel by @sofyan48
+- Add an interactive project tree by @sofyan48
+- Rebrand crabcode as AI48Code by @sofyan48
+- Support OpenCode v2 mcp.servers and reworked /mcp dialog by @Blankeos
+- Persist last primary agent across launches by @Blankeos
+- Preserve markdown when copying chat selections by @Blankeos
+- Add `crabcode mcp add` command by @Blankeos
+- Add skill info view, mention insertion, and path-free catalog (#68) by @Blankeos
+- Switch primary agents with Shift+Tab (like ocv2) by @Blankeos
+- Add configurable file action menu and opener routing by @Blankeos
+
+### Performance
+
+- Optimize session switching and message undo by @Blankeos
+- Remove long-session chat submission stalls by @Blankeos
+
+### Tests
+
+- Log mock provider requests and timing by @sofyan48
+
+### Style
+
+- Format Graphify command and tool code by @sofyan48
+
+
+### New Contributors
+
+- @sofyan48 made their first contribution
+- @letwir made their first contribution
 ## [0.0.14] - 2026-10-06
 
 ### Bug Fixes

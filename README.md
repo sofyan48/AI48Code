@@ -20,14 +20,52 @@ AI48Code is a fork of [ai48code](https://github.com/sofyan48/AI48Code) by Carlo 
 
 ## Installation
 
-Build and install from source:
+### Cargo (crates.io)
 
 ```sh
+cargo install ai48code --locked
+```
+
+This installs the `ai48code` binary into `~/.cargo/bin`. Make sure that directory is on your `PATH`.
+
+### npm
+
+```sh
+npm install -g ai48code
+```
+
+The package downloads the prebuilt binary for your platform from the GitHub release.
+
+### Homebrew (macOS / Linux)
+
+```sh
+brew install sofyan48/tap/ai48code
+```
+
+### Shell installer (macOS / Linux)
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/sofyan48/AI48Code/releases/latest/download/ai48code-installer.sh | sh
+```
+
+Prebuilt binaries for macOS (Apple Silicon / Intel), Linux (x86_64 / arm64), and Windows (x86_64) are also attached to each [GitHub release](https://github.com/sofyan48/AI48Code/releases).
+
+### From source
+
+Requires [Rust](https://rustup.rs) and [Bun](https://bun.sh):
+
+```sh
+git clone https://github.com/sofyan48/AI48Code.git
+cd AI48Code
 cd remote-client && bun install && bun run build && cd ..
 cargo install --path . --locked
 ```
 
-This installs the `ai48code` binary into `~/.cargo/bin`.
+Verify the install:
+
+```sh
+ai48code --version
+```
 
 ### Migrating from ai48code
 

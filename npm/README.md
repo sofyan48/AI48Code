@@ -1,53 +1,79 @@
-# 🦀 ai48code
+# AI48Code
 
 A purely Rust-based AI CLI coding agent with a beautiful terminal UI for interactive "agentic engineering".
 
-> In the words of the buildwithpi.ai creators, 'There are many coding agents, this one is mine'.
->
-> It's OpenCode but in pure Rust 🦀 w/ my personal flavors.
->
-> ~ Carlo (Author)
-
-![ai48code banner](_docs/[images]/ai48code_banner.jpg)
+AI48Code is a fork of [ai48code](https://github.com/sofyan48/AI48Code) by Carlo Taleon, distributed under the same [MIT License](LICENSE). It keeps its configuration standalone (`~/.config/ai48code/ai48code.jsonc`) and never reads config from other tools.
 
 ## Features
 
 - **Made with Rust** - Uses ratatui, crossterm and nucleo (fuzzy search), all fast tech.
 - **Notifications** - Sounds, desktop notifications, and terminal alert signals are built in.
-- **TPS, TTFT, Latency metrics** - Also wanted this in opencode, just made it built-in.
-- **Opens instantly** - one of my main motivations why I made this! :D Very lightweight after build.
+- **TPS, TTFT, Latency metrics** - Built in.
+- **Opens instantly** - Very lightweight after build.
 - **Terminal UI (TUI)** - Beautiful, responsive interface built with [ratatui](https://github.com/ratatui-org/ratatui)
-- **Built for the OpenCode user** - works out of the box w/ opencode themes, every UX, and some existing configs so you don't need to force your team to use ai48code.
-  - **Same UX** - carefully ported most of the good UX from OpenCode i.e. shortcuts, etc.
-  - **Agent System** - Switch between PLAN (read-only analysis) and BUILD (implementation) agents with TAB, and custom agents.
-  - **Multiple Model Support** - Works w/ the same models.dev support.
+- **OpenCode-compatible format** - Config, commands, and agents use the OpenCode file format, so existing files can be copied into `.ai48code/`.
+  - **Agent System** - Switch between PLAN (read-only analysis) and BUILD (implementation) agents with Shift+Tab, and custom agents.
+  - **Multiple Model Support** - Works w/ the same models.dev support, plus custom OpenAI-compatible providers via `/connect`.
   - **Command System** - Intuitive commands: `/sessions`, `/new`, `/connect`, `/models`, `/exit` + custom commands.
   - **Session Management** - Create and manage multiple chat sessions
   - **Streaming Responses** - Real-time streaming of AI responses + websockets using OpenAI.
 
 ## Installation
 
-```sh
-brew install sofyan48/tap/ai48code # Homebrew (macOS/Linux)
-npm install -g ai48code            # or npm
-bun install -g ai48code            # or bun
-cargo binstall ai48code            # or cargo-binstall (prebuilt binary, faster)
-cargo install ai48code             # or cargo (build from source)
-curl -sSL https://raw.githubusercontent.com/sofyan48/ai48code/main/install.sh | sh # or linux/macos (via curl)
-```
-
-### Upgrade
-
-Detects how you installed (brew / npm / bun / cargo / install.sh) and upgrades in place:
+### Cargo (crates.io)
 
 ```sh
-ai48code upgrade          # latest
-ai48code upgrade 0.0.12   # specific version
+cargo install ai48code --locked
 ```
+
+This installs the `ai48code` binary into `~/.cargo/bin`. Make sure that directory is on your `PATH`.
+
+### npm
+
+```sh
+npm install -g ai48code
+```
+
+The package downloads the prebuilt binary for your platform from the GitHub release.
+
+### Homebrew (macOS / Linux)
+
+```sh
+brew install sofyan48/tap/ai48code
+```
+
+### Shell installer (macOS / Linux)
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/sofyan48/AI48Code/releases/latest/download/ai48code-installer.sh | sh
+```
+
+Prebuilt binaries for macOS (Apple Silicon / Intel), Linux (x86_64 / arm64), and Windows (x86_64) are also attached to each [GitHub release](https://github.com/sofyan48/AI48Code/releases).
+
+### From source
+
+Requires [Rust](https://rustup.rs) and [Bun](https://bun.sh):
+
+```sh
+git clone https://github.com/sofyan48/AI48Code.git
+cd AI48Code
+cd remote-client && bun install && bun run build && cd ..
+cargo install --path . --locked
+```
+
+Verify the install:
+
+```sh
+ai48code --version
+```
+
+### Migrating from ai48code
+
+On first start, AI48Code moves `~/.config/ai48code`, `~/.local/state/ai48code` (credentials, sessions, preferences), and `~/.ai48code` to their `ai48code` names, and renames `ai48code.jsonc` to `ai48code.jsonc`. Nothing is moved if an `ai48code` directory already exists. Project `.ai48code/` folders are not touched; rename them to `.ai48code/` yourself.
 
 ## Quick Start
 
-1. Run ai48code:
+1. Run AI48Code:
 
    ```bash
    ai48code
@@ -63,7 +89,7 @@ ai48code upgrade 0.0.12   # specific version
 
 ## Usage
 
-It works (almost) exactly like OpenCode. Just opens faster, with some intuitive changes I like, here are most of them:
+It works (almost) exactly like OpenCode. Just opens faster, with some intuitive changes, here are most of them:
 
 - Opens instantly!
 - Sounds out-of-the-box + clean Desktop notifications!
@@ -73,10 +99,10 @@ It works (almost) exactly like OpenCode. Just opens faster, with some intuitive 
 - **ACP editor integration** - Run `ai48code acp` from compatible editors. See the [ACP capability matrix](_docs/acp.mdx).
 - My own UX preferences:
   - Can click on `[Image #1]` tags to open them.
-  - Themes has no background, all tranluscent (don't really care right now).
+  - Which-key-like shortcuts using ctrl-x (+ a lot more shortcuts than OpenCode).
   - Lots of toolcall-shapes inspired by the actual Codex harness.
   - When switching models, you can press `⇆` to change thinking efforts.
-  - Copy on select is disabled by default. Copy is two-step in ai48code. Gets annoying in OpenCode, especially w/ clipboard history.
+  - Copy on select is disabled by default. Copy is two-step in AI48Code. Gets annoying in OpenCode, especially w/ clipboard history.
 
 ### Shell Completion
 
@@ -94,13 +120,13 @@ If you previously ran `ai48code completion >> ~/.zshrc`, re-run `--install` so t
 
 ### Pull Requests
 
-Fetch and checkout a GitHub pull request as `pr/<number>`, then start ai48code in the checked-out worktree:
+Fetch and checkout a GitHub pull request as `pr/<number>`, then start AI48Code in the checked-out worktree:
 
 ```sh
 ai48code pr <number>
 ```
 
-This command requires the authenticated [GitHub CLI](https://cli.github.com/). For pull requests from forks, ai48code also adds the fork as a Git remote when needed and configures the local branch to track the contributor's branch.
+This command requires the authenticated [GitHub CLI](https://cli.github.com/). For pull requests from forks, AI48Code also adds the fork as a Git remote when needed and configures the local branch to track the contributor's branch.
 
 ### Agent Types
 
@@ -109,7 +135,7 @@ This command requires the authenticated [GitHub CLI](https://cli.github.com/). F
 
 ## Configuration
 
-Your credentials are stored in ai48code's state directory:
+Your credentials are stored in AI48Code's state directory:
 
 - Default: `~/.local/state/ai48code/auth.json`
 - With `XDG_STATE_HOME`: `$XDG_STATE_HOME/ai48code/auth.json`
@@ -121,9 +147,9 @@ Read the [configuration docs here](/_docs/config/index.mdx).
 > Will be powered by mostly [aisdk](https://github.com/lazy-hq/aisdk) + [models.dev](https://models.dev)
 > So **most of them** will work out of the box.
 
-I tried ai48code specifically for these providers:
+I tried AI48Code specifically for these providers:
 
-- [x] **openai** (both API key and OAuth, thank you OpenAI for supporting harnesses!)
+- [x] **openai** (both API key and OAuth, thank you OpenAI for supporting OSS harnesses!)
 - [x] **xAI / Grok** (API key and SuperGrok/X Premium OAuth, thank you xAI for openly supporting OSS harnesses: based on [OpenClaw](https://x.ai/news/grok-openclaw), [OpenCode](https://x.ai/news/grok-opencode), [KiloCode](https://x.ai/news/grok-kilocode), [Hermes](https://x.ai/news/grok-hermes))
 - [x] **opencode-zen** and **opencode-go**
 - [x] **nano-gpt**
@@ -146,17 +172,6 @@ I tried ai48code specifically for these providers:
 - Gemini - It's OAuth + also very unsure. So currently no.
 - Claude Code Subscription - Known to explicitly not like harnesses. So never will, sorry.
 
-## Performance
-
-Like any benchmark, please take this with a grain of salt. I have a cherry-picked benchmark for 1 purpose only: "Is ai48code at least as reliable as codex/opencode?". It's a useful feedback loop for my ai48code trying to improve itself. We're honestly only chasing for at least: best parity if not better perf while having massively better TUI UX based on my personal preferences. Here is my most recent run (Jul 13, 2026):
-
-| Agent       | Score | Checks | Avg time | Est. tokens | Est. cost |
-| ----------- | ----: | -----: | -------: | ----------: | --------: |
-| 🦀 ai48code |  100% |  19/19 |    29.8s |        2768 |   $0.0094 |
-| 🔲 opencode |  100% |  19/19 |    34.9s |        4612 |   $0.0279 |
-| ⚛️ codex    |  100% |  19/19 |    33.7s |       36888 |   $0.3506 |
-
-CLI startup / first-frame / idle-CPU vs peers (hyperfine + PTY): see **[PERF.md](PERF.md)** (`just bench-perf`).
 
 ## Contributing
 
