@@ -7,7 +7,7 @@ const https = require("https");
 
 // Version should match your Rust crate version.
 const VERSION = require("./package.json").version;
-const BINARY_NAME = "crabcode";
+const BINARY_NAME = "ai48code";
 
 function getPlatformInfo() {
   const platform = process.platform;
@@ -120,9 +120,9 @@ function extractArchive(archivePath, extractDir, platformInfo) {
 function logInstallFailure(error) {
   const message = error instanceof Error ? error.message : String(error);
   console.error("Installation failed:", message);
-  console.error("\nYou can install crabcode directly using:");
+  console.error("\nYou can install ai48code directly using:");
   console.error(
-    'curl --proto "=https" --tlsv1.2 -LsSf https://github.com/sofyan48/AI48Code/releases/latest/download/crabcode-installer.sh | sh',
+    'curl --proto "=https" --tlsv1.2 -LsSf https://github.com/sofyan48/AI48Code/releases/latest/download/ai48code-installer.sh | sh',
   );
 }
 
@@ -156,7 +156,7 @@ async function install({ exitOnComplete = false } = {}) {
     }
 
   fs.unlinkSync(archivePath);
-  console.error(`crabcode v${VERSION} installed successfully!`);
+  console.error(`ai48code v${VERSION} installed successfully!`);
 
     if (exitOnComplete) {
       process.exit(0);

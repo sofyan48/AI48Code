@@ -1,11 +1,11 @@
 # Premature Complete Bug
 
-This is the running memory for dogfooding reports where crabcode ends a turn before the task is actually done, compared against Codex behavior.
+This is the running memory for dogfooding reports where ai48code ends a turn before the task is actually done, compared against Codex behavior.
 
 ## Protocol
 
-1. Dogfood crabcode on crabcode.
-2. If crabcode completes prematurely, capture the visible chat history and `app.log`.
+1. Dogfood ai48code on ai48code.
+2. If ai48code completes prematurely, capture the visible chat history and `app.log`.
 3. Use Codex to inspect the history/logs, add a focused fix or diagnostic, and append the findings here.
 4. Treat this file as the durable thread across repeated incidents.
 
@@ -13,7 +13,7 @@ This is the running memory for dogfooding reports where crabcode ends a turn bef
 
 ### User-Visible Symptom
 
-Crabcode was asked to make tool calls more permissive like Codex. It started the work, made partial edits, then ended with an intermediary-style message:
+ai48code was asked to make tool calls more permissive like Codex. It started the work, made partial edits, then ended with an intermediary-style message:
 
 > I’ll remove noisy comments and keep the policy readable.
 
@@ -29,7 +29,7 @@ Relevant sequence:
 - `21:50:58`: metadata said `assistant_message_phase=final_answer`.
 - `21:50:58`: metadata said `response.completed end_turn=None`.
 - `21:50:58`: AISDK logged `provider_step_finish step=21 has_tool_call=false end_turn=None last_phase=final_answer assistant_text_chars=58 action=finish preview="I’ll remove noisy comments and keep the policy readable."`
-- `21:50:58`: relay exhausted and crabcode marked the stream completed:
+- `21:50:58`: relay exhausted and ai48code marked the stream completed:
   - `outcome=Exhausted`
   - `effective_outcome=Finished`
   - `stop_reason=Some(Finish)`
@@ -51,7 +51,7 @@ There are likely two overlapping issues:
 1. The model/provider classified an intermediary update as `final_answer` with `end_turn=None`. `aisdk::stream_with_tools` treats `final_answer + no tool call + end_turn != false` as a real finish.
 2. The tool lifecycle logs can outlive the visible primary completion, but they currently lack `session_id`, `call_id`, `agent_mode`, and subagent parent/child context. That makes post-completion tool execution hard to attribute.
 
-Codex reference behavior in `.devrefs/references/openai/codex/codex-rs/core/src/session/turn.rs` treats a closed stream before `response.completed` as an error. Crabcode already has a similar guard inside `aisdk/src/response.rs` for provider streams without a terminal completion event. This incident is different: the provider did emit `response.completed`, but the text looked like progress-update content, not a genuine final response.
+Codex reference behavior in `.devrefs/references/openai/codex/codex-rs/core/src/session/turn.rs` treats a closed stream before `response.completed` as an error. ai48code already has a similar guard inside `aisdk/src/response.rs` for provider streams without a terminal completion event. This incident is different: the provider did emit `response.completed`, but the text looked like progress-update content, not a genuine final response.
 
 ## Changes Made So Far
 
@@ -80,7 +80,7 @@ Validation:
 
 ### Permission-Policy Changes From Dogfooding Run
 
-These were already modified by crabcode before the premature completion:
+These were already modified by ai48code before the premature completion:
 
 - `src/tools/permission.rs`
   - Read/search style operations no longer prompt for sensitive paths or paths outside the working directory.
@@ -137,13 +137,13 @@ Added narrow lifecycle logging to make the next recurrence attributable.
 - Were the post-`21:50:58` tool calls from the same primary stream, a subagent, or another concurrent/background stream?
 - Does the UI mark a turn complete solely when the relay exhausts, even if task/subagent senders still exist?
 - Should `final_answer + end_turn=None` be trusted for ChatGPT OAuth/Codex transport, or should `end_turn=true` be required for final completion when tools are enabled?
-- What should be the canonical crabcode pending-work signal that can keep the turn alive without inspecting assistant prose or plan/todo text?
+- What should be the canonical ai48code pending-work signal that can keep the turn alive without inspecting assistant prose or plan/todo text?
 
 ## 2026-05-22 Recurrence
 
 ### User-Visible Symptom
 
-Crabcode was asked to add an opencode-style `ctrl+p` command palette and reduce the footer hint text. It completed a long implementation turn early with another preamble-shaped message:
+ai48code was asked to add an opencode-style `ctrl+p` command palette and reduce the footer hint text. It completed a long implementation turn early with another preamble-shaped message:
 
 > I’ll add Ctrl+P handling before other base shortcuts.
 
@@ -163,7 +163,7 @@ Relevant sequence:
 - `00:05:10`: metadata said `assistant_message_phase=final_answer`.
 - `00:05:10`: metadata said `response.completed end_turn=None`.
 - `00:05:10`: AISDK logged `provider_step_finish step=30 has_tool_call=false end_turn=None last_phase=final_answer assistant_text_chars=55 action=finish preview="I’ll add Ctrl+P handling before other base shortcuts."`
-- `00:05:10`: crabcode marked the stream complete:
+- `00:05:10`: ai48code marked the stream complete:
   - `outcome=Exhausted`
   - `effective_outcome=Finished`
   - `stop_reason=Some(Finish)`
@@ -176,7 +176,7 @@ Important separation from the user's cancelled `Continue`:
 
 ### Reference Parity Check
 
-Codex reference behavior in `.devrefs/references/openai/codex/codex-rs/core/src/session/turn.rs` is still structurally similar to crabcode's current loop:
+Codex reference behavior in `.devrefs/references/openai/codex/codex-rs/core/src/session/turn.rs` is still structurally similar to ai48code's current loop:
 
 - A sampling request follows up when completed output includes tool work or `response.completed end_turn == Some(false)`.
 - A closed stream before `response.completed` is an error.
@@ -198,8 +198,8 @@ The recurrence is best explained as a prompt/protocol parity gap:
 
 1. The model emitted a progress/preamble sentence as `final_answer`.
 2. The provider gave `end_turn=None`, not `false`.
-3. Crabcode followed the same structured completion rules as Codex/opencode and finished the turn.
-4. The active crabcode Codex prompt is much weaker than the upstream Codex prompt. In particular, upstream Codex's GPT-5.2 prompt explicitly requires persistence until the task is fully handled, maintaining plan status, not leaving the plan stale, and finishing with all plan items complete or explicitly canceled/deferred before ending. Crabcode's local `src/prompt/mod.rs` only has a short "only terminate when solved" / "use final answers only when complete" version.
+3. ai48code followed the same structured completion rules as Codex/opencode and finished the turn.
+4. The active ai48code Codex prompt is much weaker than the upstream Codex prompt. In particular, upstream Codex's GPT-5.2 prompt explicitly requires persistence until the task is fully handled, maintaining plan status, not leaving the plan stale, and finishing with all plan items complete or explicitly canceled/deferred before ending. ai48code's local `src/prompt/mod.rs` only has a short "only terminate when solved" / "use final answers only when complete" version.
 
 ### Separate Cancellation Finding
 
@@ -218,7 +218,7 @@ That is not the premature-complete recurrence the user asked to ignore, but it s
 
 ### User-Visible Symptom
 
-After the premature-completion prompt/protocol fix, crabcode was asked to add syntax highlighting during `Edited` tool calls. Instead of inspecting files, it repeatedly emitted preambles like:
+After the premature-completion prompt/protocol fix, ai48code was asked to add syntax highlighting during `Edited` tool calls. Instead of inspecting files, it repeatedly emitted preambles like:
 
 > I’ll activate the plan and inspect edited-call rendering paths.
 
@@ -278,7 +278,7 @@ The cancellation-abort issue remains separate: after `[STREAM_CANCELLED]`, `stre
 
 ### User-Visible Symptom
 
-Crabcode was asked whether Codex-style `update_plan` preamble rendering was relevant and whether crabcode should support it. It found the relevant renderer path and made one partial edit, then ended the turn with another progress-update-shaped final answer:
+ai48code was asked whether Codex-style `update_plan` preamble rendering was relevant and whether ai48code should support it. It found the relevant renderer path and made one partial edit, then ended the turn with another progress-update-shaped final answer:
 
 > Now I’ll add regression coverage for the preamble case.
 
@@ -299,15 +299,15 @@ Relevant sequence:
 - `00:45:02`: metadata said `assistant_message_phase=final_answer`.
 - `00:45:02`: metadata said `response.completed end_turn=None`.
 - `00:45:02`: AISDK logged `provider_step_finish step=11 has_tool_call=false end_turn=None last_phase=final_answer assistant_text_chars=57 action=finish preview="Now I’ll add regression coverage for the preamble case."`
-- `00:45:02`: crabcode marked the stream complete with `stop_reason=Some(Finish)`.
+- `00:45:02`: ai48code marked the stream complete with `stop_reason=Some(Finish)`.
 
 Unlike the earlier cancellation finding, this recurrence had no late same-stream tool execution after completion. The model simply emitted a preamble as final output and the runtime accepted it.
 
 ### Root Cause
 
-The provider emitted a normal final-answer phase with no tool call, so crabcode finished the turn. The Codex reference loop similarly does not use `update_plan` state as a completion gate; it relies on model instructions plus structured stream/tool lifecycle signals. That means the non-parity fix is not to special-case active plan items in AISDK.
+The provider emitted a normal final-answer phase with no tool call, so ai48code finished the turn. The Codex reference loop similarly does not use `update_plan` state as a completion gate; it relies on model instructions plus structured stream/tool lifecycle signals. That means the non-parity fix is not to special-case active plan items in AISDK.
 
-The more direct parity gap found during this follow-up was tool history fidelity. Crabcode stores tool-call arguments in the chat message JSON, but both live follow-up observations and persisted-session replay collapsed tool messages to only the tool result text. For tools like `edit`, the model could see `Replaced at line N` without seeing the original `old_string` / `new_string` it had requested.
+The more direct parity gap found during this follow-up was tool history fidelity. ai48code stores tool-call arguments in the chat message JSON, but both live follow-up observations and persisted-session replay collapsed tool messages to only the tool result text. For tools like `edit`, the model could see `Replaced at line N` without seeing the original `old_string` / `new_string` it had requested.
 
 ### Superseded Runtime Fix
 
@@ -322,7 +322,7 @@ An `aisdk/src/response.rs` guard was briefly added to keep the turn alive when t
 
 ### Structured Tool-History Parity Fix Applied
 
-The follow-up fix moved crabcode toward the Codex reference behavior instead of relying on flattened observation text. Codex keeps function calls and function-call outputs as structured conversation items, including call ids and arguments; crabcode now preserves that shape at the AISDK boundary and when replaying persisted tool history.
+The follow-up fix moved ai48code toward the Codex reference behavior instead of relying on flattened observation text. Codex keeps function calls and function-call outputs as structured conversation items, including call ids and arguments; ai48code now preserves that shape at the AISDK boundary and when replaying persisted tool history.
 
 - `aisdk/src/message.rs`
   - Added structured `ToolCall` and `ToolOutput` message variants.
@@ -336,13 +336,13 @@ The follow-up fix moved crabcode toward the Codex reference behavior instead of 
 - `aisdk/src/providers/anthropic.rs`
   - Serializes structured tool history as Anthropic `tool_use` and `tool_result` content blocks.
 - `src/llm/client.rs`
-  - Persisted crabcode tool messages now replay to the model as structured tool-call plus tool-output pairs when the stored JSON has call id, name, args, and output.
+  - Persisted ai48code tool messages now replay to the model as structured tool-call plus tool-output pairs when the stored JSON has call id, name, args, and output.
   - The older text observation path remains only as a fallback for malformed or legacy tool records.
 - `src/tools/update_plan.rs`
   - `update_plan` now returns Codex-style model output text: `Plan updated`.
-  - The explanation and plan remain available as structured metadata for crabcode's UI.
+  - The explanation and plan remain available as structured metadata for ai48code's UI.
 - `src/session/compaction.rs`
-  - Compaction is still text-based in crabcode, so it includes tool-call arguments explicitly to avoid losing edit/write context during summary generation.
+  - Compaction is still text-based in ai48code, so it includes tool-call arguments explicitly to avoid losing edit/write context during summary generation.
 - `src/app.rs`
   - `/copy` transcripts now include tool arguments and label tool output explicitly. This is export/UI fidelity, not agent-loop completion control.
 
@@ -392,8 +392,8 @@ Relevant sequence:
 
 Two issues amplified the cost:
 
-1. Crabcode reused cached websocket connections without considering long idle gaps between provider steps. A permission prompt or long tool execution can leave the physical websocket stale before the next request.
-2. The websocket delta cache missed append-only continuations too often. Provider response message items use Responses API shapes such as `{"type":"message","role":"assistant","content":[...]}`, while crabcode's local history serializes assistant messages as `{"role":"assistant","content":"..."}`. Prefix comparison treated these equivalent assistant messages as different and fell back to sending full input. It also rejected empty deltas even though Codex allows them when `previous_response_id` is available.
+1. ai48code reused cached websocket connections without considering long idle gaps between provider steps. A permission prompt or long tool execution can leave the physical websocket stale before the next request.
+2. The websocket delta cache missed append-only continuations too often. Provider response message items use Responses API shapes such as `{"type":"message","role":"assistant","content":[...]}`, while ai48code's local history serializes assistant messages as `{"role":"assistant","content":"..."}`. Prefix comparison treated these equivalent assistant messages as different and fell back to sending full input. It also rejected empty deltas even though Codex allows them when `previous_response_id` is available.
 
 ### Fix Applied
 
@@ -402,7 +402,7 @@ Two issues amplified the cost:
   - Discard idle cached websocket connections before sending another request, while preserving `last_response` history so `previous_response_id` can still be used on a fresh socket.
   - If sending on a reused websocket fails, clear the cached connection, reconnect once, and resend the same request on the fresh websocket.
   - Clear cached physical websocket state on runtime close/error before `response.completed`.
-  - Normalize Responses assistant message items to crabcode's local assistant message shape during prefix comparison.
+  - Normalize Responses assistant message items to ai48code's local assistant message shape during prefix comparison.
   - Allow empty websocket deltas with `previous_response_id`, matching Codex's `allow_empty_delta` behavior.
 
 ### Validation
@@ -446,7 +446,7 @@ If the async stream task exited without delivering a terminal `End`, `Failed`, o
 
 ### User-Visible Symptom
 
-While refactoring text selection so highlighting shows explicit actions instead of copying immediately, crabcode stopped mid-task after several successful edits.
+While refactoring text selection so highlighting shows explicit actions instead of copying immediately, ai48code stopped mid-task after several successful edits.
 
 ### `app.log` Evidence
 
@@ -463,7 +463,7 @@ Relevant sequence:
 
 This was not premature final-answer completion. It was a transport failure before a terminal `response.completed` event.
 
-The disconnected-receiver handling correctly treats this as a failed stream, but crabcode still does not have a retry/resume path for a partially streamed provider step. The interrupted feature work had to be resumed manually from the dirty tree and `app.log` context.
+The disconnected-receiver handling correctly treats this as a failed stream, but ai48code still does not have a retry/resume path for a partially streamed provider step. The interrupted feature work had to be resumed manually from the dirty tree and `app.log` context.
 
 ### Fix Applied
 
@@ -481,7 +481,7 @@ The disconnected-receiver handling correctly treats this as a failed stream, but
 
 ### User-Visible Symptom
 
-During a Sheetpilot landing-page build fix, crabcode stopped after a failed `bun run build` with another progress-update-shaped response:
+During a Sheetpilot landing-page build fix, ai48code stopped after a failed `bun run build` with another progress-update-shaped response:
 
 > There's a version conflict with `@universal-deploy/node` expecting a newer Vite API. Let me check the dependency tree.
 
@@ -498,13 +498,13 @@ Relevant sequence:
 - `02:00:54`: text chunks streamed the progress update above.
 - `02:00:54`: AISDK logged `provider_step_finish step=40 has_tool_call=false end_turn=None last_phase=unknown assistant_text_chars=118 action=finish`.
 - `02:00:54`: relay summary had `response_completed=0`, `assistant_phase=0`, and all assistant text counted as `unphased`.
-- `02:00:54`: crabcode marked the stream complete as `outcome=Exhausted`, `effective_outcome=Finished`, `stop_reason=Some(Finish)`.
+- `02:00:54`: ai48code marked the stream complete as `outcome=Exhausted`, `effective_outcome=Finished`, `stop_reason=Some(Finish)`.
 
 ### Root Cause
 
-This was not the earlier OpenAI Responses case where a preamble was incorrectly emitted in `final_answer`. The Anthropic-compatible transport did not expose Codex-style `assistant_message_phase` or Responses `end_turn`, and crabcode also discarded the provider's native stop/finish reason. That meant AISDK collapsed a phase-less no-tool terminal step into `StopReason::Finish` with no structured way to tell whether this was a final assistant answer or merely a provider message boundary.
+This was not the earlier OpenAI Responses case where a preamble was incorrectly emitted in `final_answer`. The Anthropic-compatible transport did not expose Codex-style `assistant_message_phase` or Responses `end_turn`, and ai48code also discarded the provider's native stop/finish reason. That meant AISDK collapsed a phase-less no-tool terminal step into `StopReason::Finish` with no structured way to tell whether this was a final assistant answer or merely a provider message boundary.
 
-Codex avoids this class when using Responses because completion is anchored on `response.completed` plus message phase/end-turn signals. Opencode keeps finish reasons in its message state instead of collapsing all provider terminal events to the same shape. Crabcode had no equivalent finish-reason preservation for phase-less providers.
+Codex avoids this class when using Responses because completion is anchored on `response.completed` plus message phase/end-turn signals. Opencode keeps finish reasons in its message state instead of collapsing all provider terminal events to the same shape. ai48code had no equivalent finish-reason preservation for phase-less providers.
 
 ### Fix Applied
 
@@ -551,7 +551,7 @@ Relevant sequence:
 - `02:30:13`: step 2 streamed reasoning only (`"Let me view the screenshots..."` in the persisted message). No text, no tool-call chunks.
 - `02:30:14`: `response.completed end_turn=None reasoning_items=1`. Usage `output=137` (reasoning-sized; no leftover function-call budget).
 - `02:30:14`: AISDK logged `provider_step_finish step=2 has_tool_call=false end_turn=None provider_finish_reason=unknown last_phase=unknown assistant_text_chars=0 action=finish preview=""`.
-- `02:30:14`: crabcode marked the stream complete: `outcome=Exhausted`, `effective_outcome=Finished`, `stop_reason=Some(Finish)`. No Failed/Incomplete/Cancelled.
+- `02:30:14`: ai48code marked the stream complete: `outcome=Exhausted`, `effective_outcome=Finished`, `stop_reason=Some(Finish)`. No Failed/Incomplete/Cancelled.
 
 An earlier continue turn in the same session (`tq36osvr1zxhibna28rqeb3i`) finished even earlier: reasoning + preamble text, zero tools.
 
@@ -585,7 +585,7 @@ Reference: `.devrefs/references/xai-org/grok-build/crates/codegen/xai-grok-sampl
 - After the retry budget, the request fails (`SamplingError::EmptyResponse`); it is not `Finish`.
 - Reminders are only for doom-loop recovery.
 
-Crabcode now resamples the same provider step (rollback streamed reasoning) when a terminal response has no text and no tool calls.
+ai48code now resamples the same provider step (rollback streamed reasoning) when a terminal response has no text and no tool calls.
 
 Preamble text with no tools (`I'll pull the screenshot language next…`) is still a completed assistant message, same as Grok Build: `empty_reason` is None when content is non-empty. That is prompt/model behavior, not a sampler retry.
 

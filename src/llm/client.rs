@@ -2948,13 +2948,13 @@ fn openai_oauth_model_uses_responses_lite(model: &str) -> bool {
     .any(|lite_model| model == *lite_model || model.starts_with(&format!("{lite_model}-")))
 }
 
-// Wire identifier kept as "crabcode" after the AI48Code rebrand: providers may
+// Wire identifier kept as "ai48code" after the AI48Code rebrand: providers may
 // recognize this client ID, so changing it could break OAuth sign-in.
 fn openai_oauth_default_originator(use_responses_lite: bool) -> &'static str {
     if use_responses_lite {
         "codex_cli_rs"
     } else {
-        "crabcode"
+        "ai48code"
     }
 }
 
@@ -3209,7 +3209,7 @@ mod tests {
     #[test]
     fn openai_oauth_uses_codex_originator_only_for_responses_lite() {
         assert_eq!(openai_oauth_default_originator(true), "codex_cli_rs");
-        assert_eq!(openai_oauth_default_originator(false), "crabcode");
+        assert_eq!(openai_oauth_default_originator(false), "ai48code");
     }
 
     #[test]
@@ -4179,7 +4179,7 @@ mod tests {
                 "query": "carlo taleon",
                 "sources": [
                     {"type": "url", "url": "https://carlo.tl/", "title": "Carlo"},
-                    {"type": "url", "url": "https://github.com/blankeos"}
+                    {"type": "url", "url": "https://github.com/sofyan48"}
                 ]
             }
         });
@@ -4202,8 +4202,8 @@ mod tests {
                         date: None,
                     },
                     crate::tools::websearch::SearchItem {
-                        title: "https://github.com/blankeos".into(),
-                        url: "https://github.com/blankeos".into(),
+                        title: "https://github.com/sofyan48".into(),
+                        url: "https://github.com/sofyan48".into(),
                         snippet: None,
                         date: None,
                     },

@@ -39,7 +39,7 @@ use crate::theme::ThemeColors;
 use crate::toast::{Toast, ToastLevel};
 
 /// Default panel width, including its border.
-pub const PANEL_WIDTH: u16 = 32;
+pub const PANEL_WIDTH: u16 = 40;
 /// Narrowest the panel gets (by dragging, config, or a small terminal).
 pub const MIN_PANEL_WIDTH: u16 = 20;
 pub const MAX_PANEL_WIDTH: u16 = 100;
@@ -3527,7 +3527,7 @@ mod tests {
         let dir = project();
         let mut tree = FileTree::new(true);
         tree.set_root(dir.path());
-        // Panel at x=88..120 of a 120-wide screen.
+        // Panel at x=80..120 of a 120-wide screen.
         let mut terminal = Terminal::new(TestBackend::new(120, 20)).unwrap();
         let colors = crate::theme::Theme::load_builtin_default().get_colors(true);
         let draw = |tree: &mut FileTree, terminal: &mut Terminal<TestBackend>| {
@@ -3545,9 +3545,9 @@ mod tests {
             row: 5,
             modifiers: KeyModifiers::NONE,
         };
-        tree.handle_mouse(at(MouseEventKind::Down(MouseButton::Left), 88));
-        tree.handle_mouse(at(MouseEventKind::Drag(MouseButton::Left), 78));
-        assert_eq!(tree.width(), 42);
+        tree.handle_mouse(at(MouseEventKind::Down(MouseButton::Left), 80));
+        tree.handle_mouse(at(MouseEventKind::Drag(MouseButton::Left), 70));
+        assert_eq!(tree.width(), 50);
         draw(&mut tree, &mut terminal);
         // Dragging past the screen keeps the main view's minimum width.
         tree.handle_mouse(at(MouseEventKind::Drag(MouseButton::Left), 2));

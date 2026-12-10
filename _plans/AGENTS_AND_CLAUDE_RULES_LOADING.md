@@ -1,6 +1,6 @@
 # Plan: Read AGENTS.md / CLAUDE.md As Default Rules
 
-Goal: crabcode should automatically include project rule files in the system prompt, matching OpenCode/Claude Code conventions.
+Goal: ai48code should automatically include project rule files in the system prompt, matching OpenCode/Claude Code conventions.
 
 ## Desired Behavior (Compatibility)
 
@@ -12,7 +12,7 @@ Goal: crabcode should automatically include project rule files in the system pro
 - The first match wins (exactly one local rules file is loaded).
 
 ### Global (user) rules
-- Load a global rules file from `~/.config/crabcode/AGENTS.md`.
+- Load a global rules file from `~/.config/ai48code/AGENTS.md`.
 - If that does not exist, fall back to `~/.claude/CLAUDE.md`.
 - The first match wins (exactly one global rules file is loaded).
 
@@ -23,9 +23,9 @@ Goal: crabcode should automatically include project rule files in the system pro
 
 ### Disabling Claude Code compatibility
 - Mirror OpenCode-style env toggles for `.claude` fallbacks:
-  - `CRABCODE_DISABLE_CLAUDE_CODE=1` disables all `~/.claude` usage.
-  - `CRABCODE_DISABLE_CLAUDE_CODE_PROMPT=1` disables only `~/.claude/CLAUDE.md`.
-- (Optional later) Also support `CRABCODE_DISABLE_CLAUDE_CODE_PROJECT=1` to disable local `CLAUDE.md` fallback while still allowing `AGENTS.md`.
+  - `ai48code_DISABLE_CLAUDE_CODE=1` disables all `~/.claude` usage.
+  - `ai48code_DISABLE_CLAUDE_CODE_PROMPT=1` disables only `~/.claude/CLAUDE.md`.
+- (Optional later) Also support `ai48code_DISABLE_CLAUDE_CODE_PROJECT=1` to disable local `CLAUDE.md` fallback while still allowing `AGENTS.md`.
 
 ## System Prompt Output Format
 
@@ -82,7 +82,7 @@ Likely touch points:
   1. Local precedence: `AGENTS.md` overrides `CLAUDE.md` in same directory.
   2. Upward traversal: rule found in parent directory is used.
   3. First match wins: if child has `CLAUDE.md` and parent has `AGENTS.md`, child `CLAUDE.md` wins (because it is found first in traversal).
-  4. Global precedence: `~/.config/crabcode/AGENTS.md` overrides `~/.claude/CLAUDE.md`.
+  4. Global precedence: `~/.config/ai48code/AGENTS.md` overrides `~/.claude/CLAUDE.md`.
   5. Disable flags: `.claude` ignored when env var set.
   6. Truncation behavior for large files.
 
@@ -91,13 +91,13 @@ Testability notes:
 
 ## Acceptance Criteria
 
-- When a project has `AGENTS.md`, crabcode includes it in the system prompt automatically.
-- When a project has only `CLAUDE.md`, crabcode includes it automatically.
+- When a project has `AGENTS.md`, ai48code includes it in the system prompt automatically.
+- When a project has only `CLAUDE.md`, ai48code includes it automatically.
 - Local traversal and precedence match OpenCode behavior.
 - Global fallback to `.claude` works and can be disabled.
-- Missing/unreadable rules never crash crabcode.
+- Missing/unreadable rules never crash ai48code.
 
 ## Follow-ups (Optional)
 
-- Add `crabcode.json` support for `instructions: []` (like OpenCode) to include additional files/URLs.
+- Add `ai48code.json` support for `instructions: []` (like OpenCode) to include additional files/URLs.
 - Expose a `/rules` or `/debug prompt` command to show which rule files were loaded.

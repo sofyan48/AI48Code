@@ -1011,15 +1011,87 @@ impl HistoryDAO {
         status: &str,
         last_error: Option<&str>,
     ) -> Result<()> {
+        // Active statuses carry a liveness stamp so other processes sharing
+        // this database can tell a live stream from one left by a crash.
         self.conn.execute(
             "UPDATE sessions
              SET status = ?1,
                  last_error = ?2,
-                 updated_at = strftime('%s', 'now')
+                 updated_at = strftime('%s', 'now'),
+                 heartbeat_at = CASE WHEN ?1 IN ('streaming', 'waiting')
+                                     THEN strftime('%s', 'now') ELSE NULL END
              WHERE id = ?3",
             params![status, last_error, id],
         )?;
         Ok(())
+    }
+
+    /// Rewrites a session's heartbeat, simulating a process that stopped.
+    #[cfg(test)]
+    pub(crate) fn set_session_heartbeat_for_test(&self, id: i64, at: Option<i64>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE sessions SET heartbeat_at = ?1 WHERE id = ?2",
+            params![at, id],
+        )?;
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn session_heartbeat_for_test(&self, id: i64) -> Result<Option<i64>> {
+        Ok(self.conn.query_row(
+            "SELECT heartbeat_at FROM sessions WHERE id = ?1",
+            params![id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Refreshes the liveness stamp of sessions this process is driving.
+    /// Does not touch `updated_at`, so the session list order is unchanged.
+    pub fn touch_session_heartbeats(&self, ids: &[i64]) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let tx = rusqlite::Transaction::new_unchecked(
+            &self.conn,
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
+        {
+            let mut stmt = tx.prepare(
+                "UPDATE sessions SET heartbeat_at = strftime('%s', 'now')
+                 WHERE id = ?1 AND status IN ('streaming', 'waiting')",
+            )?;
+            for id in ids {
+                stmt.execute(params![id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Marks streaming/waiting sessions as interrupted when no process has
+    /// refreshed their heartbeat for `stale_after_secs`. Sessions that are
+    /// still heartbeating belong to another live instance and are left alone.
+    pub fn recover_stale_active_sessions(&self, stale_after_secs: i64) -> Result<Vec<i64>> {
+        let tx = rusqlite::Transaction::new_unchecked(
+            &self.conn,
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
+        let ids = {
+            let mut stmt = tx.prepare(
+                "UPDATE sessions
+                 SET status = 'interrupted',
+                     heartbeat_at = NULL,
+                     updated_at = strftime('%s', 'now')
+                 WHERE status IN ('streaming', 'waiting')
+                   AND (heartbeat_at IS NULL
+                        OR heartbeat_at < CAST(strftime('%s', 'now') AS INTEGER) - ?1)
+                 RETURNING id",
+            )?;
+            let rows = stmt.query_map(params![stale_after_secs], |row| row.get::<_, i64>(0))?;
+            rows.collect::<std::result::Result<Vec<_>, _>>()?
+        };
+        tx.commit()?;
+        Ok(ids)
     }
 
     pub fn set_session_pinned(&self, id: i64, pinned: bool) -> Result<Option<i64>> {

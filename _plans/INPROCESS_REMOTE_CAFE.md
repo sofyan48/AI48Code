@@ -52,7 +52,7 @@ quit TUI:            detach client (daemon may keep running)
 | Bind & security | Reuse current `serve` defaults (LAN + pair). Doc private-net/Tailscale. |
 | Failures | Fail closed + clear error; remote off; retry via `/remote`. |
 | Quit TUI | Detach; no special confirm. Daemon lifecycle separate. |
-| Old re-exec | Kill re-exec for in-TUI `/remote`. Keep `crabcode serve` as the explicit headless/foreground daemon command. |
+| Old re-exec | Kill re-exec for in-TUI `/remote`. Keep `ai48code serve` as the explicit headless/foreground daemon command. |
 | Architecture | Option 4 daemon + ensure/attach — see `OPTION4_DAEMON_BACKEND.md`. |
 
 ---

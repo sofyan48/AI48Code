@@ -11,8 +11,8 @@ ci = "github"
 github-build-setup = "../dist-build-setup.yml"
 # The installers to generate for each app
 installers = ["homebrew", "shell"]
-# Publish the Homebrew formula to blankeos/homebrew-tap
-tap = "blankeos/homebrew-tap"
+# Publish the Homebrew formula to sofyan48/homebrew-tap
+tap = "sofyan48/homebrew-tap"
 # Publish package-manager metadata after release assets are uploaded
 publish-jobs = ["homebrew"]
 # Keep the customized generated GitHub Actions workflow intact.

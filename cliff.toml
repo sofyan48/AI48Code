@@ -37,8 +37,8 @@ trim = true
 footer = ""
 
 [remote.github]
-owner = "Blankeos"
-repo = "crabcode"
+owner = "sofyan48"
+repo = "ai48code"
 
 [git]
 conventional_commits = true

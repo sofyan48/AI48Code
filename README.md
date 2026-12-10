@@ -2,7 +2,7 @@
 
 A purely Rust-based AI CLI coding agent with a beautiful terminal UI for interactive "agentic engineering".
 
-AI48Code is a fork of [crabcode](https://github.com/sofyan48/AI48Code) by Carlo Taleon, distributed under the same [MIT License](LICENSE). It keeps its configuration standalone (`~/.config/ai48code/ai48code.jsonc`) and never reads config from other tools.
+AI48Code is a fork of [ai48code](https://github.com/sofyan48/AI48Code) by Carlo Taleon, distributed under the same [MIT License](LICENSE). It keeps its configuration standalone (`~/.config/ai48code/ai48code.jsonc`) and never reads config from other tools.
 
 ## Features
 
@@ -29,9 +29,9 @@ cargo install --path . --locked
 
 This installs the `ai48code` binary into `~/.cargo/bin`.
 
-### Migrating from crabcode
+### Migrating from ai48code
 
-On first start, AI48Code moves `~/.config/crabcode`, `~/.local/state/crabcode` (credentials, sessions, preferences), and `~/.crabcode` to their `ai48code` names, and renames `crabcode.jsonc` to `ai48code.jsonc`. Nothing is moved if an `ai48code` directory already exists. Project `.crabcode/` folders are not touched; rename them to `.ai48code/` yourself.
+On first start, AI48Code moves `~/.config/ai48code`, `~/.local/state/ai48code` (credentials, sessions, preferences), and `~/.ai48code` to their `ai48code` names, and renames `ai48code.jsonc` to `ai48code.jsonc`. Nothing is moved if an `ai48code` directory already exists. Project `.ai48code/` folders are not touched; rename them to `.ai48code/` yourself.
 
 ## Quick Start
 

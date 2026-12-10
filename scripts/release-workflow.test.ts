@@ -25,13 +25,13 @@ const config = readFileSync(join(root, "dist-workspace.toml"), "utf8");
 const tempDirs: string[] = [];
 
 function fixture(distConfig = config) {
-  const dir = mkdtempSync(join(tmpdir(), "crabcode-release-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "ai48code-release-test-"));
   tempDirs.push(dir);
   mkdirSync(join(dir, "npm"));
   mkdirSync(join(dir, "tools"));
   writeFileSync(
     join(dir, "Cargo.toml"),
-    '[package]\nname = "crabcode"\nversion = "0.0.14"\n',
+    '[package]\nname = "ai48code"\nversion = "0.0.14"\n',
   );
   writeFileSync(join(dir, "npm/package.json"), '{"version":"0.0.14"}');
   writeFileSync(join(dir, "dist-workspace.toml"), distConfig);
@@ -65,7 +65,7 @@ cat "$MOCK_ASSETS"`,
     ...process.env,
     PATH: `${join(dir, "tools")}:${process.env.PATH}`,
     RELEASE_TAG: "v0.0.14",
-    RELEASE_REPO: "Blankeos/crabcode",
+    RELEASE_REPO: "sofyan48/ai48code",
     GITHUB_OUTPUT: join(dir, "output"),
     MOCK_ASSETS: join(dir, "assets"),
     MOCK_GH_CALLS: join(dir, "gh-calls"),
@@ -118,11 +118,11 @@ describe("registry release asset gate", () => {
     const f = fixture();
     const assets = f.prepare();
     expect(assets).toEqual([
-      "crabcode-aarch64-apple-darwin.tar.gz",
-      "crabcode-aarch64-unknown-linux-gnu.tar.gz",
-      "crabcode-x86_64-apple-darwin.tar.gz",
-      "crabcode-x86_64-unknown-linux-gnu.tar.gz",
-      "crabcode-x86_64-pc-windows-msvc.zip",
+      "ai48code-aarch64-apple-darwin.tar.gz",
+      "ai48code-aarch64-unknown-linux-gnu.tar.gz",
+      "ai48code-x86_64-apple-darwin.tar.gz",
+      "ai48code-x86_64-unknown-linux-gnu.tar.gz",
+      "ai48code-x86_64-pc-windows-msvc.zip",
     ]);
     const result = f.wait(assets, [
       ...assets,
@@ -134,7 +134,7 @@ describe("registry release asset gate", () => {
       "All GitHub release binaries are available",
     );
     expect(readFileSync(join(f.dir, "gh-calls"), "utf8")).toContain(
-      "release view v0.0.14 --repo Blankeos/crabcode",
+      "release view v0.0.14 --repo sofyan48/ai48code",
     );
   });
 
@@ -180,7 +180,7 @@ describe("registry release asset gate", () => {
       config.replace("targets = [", 'targets = ["aarch64-pc-windows-msvc", '),
     );
     const assets = f.prepare();
-    expect(assets).toContain("crabcode-aarch64-pc-windows-msvc.zip");
+    expect(assets).toContain("ai48code-aarch64-pc-windows-msvc.zip");
     expect(f.wait(assets, assets.slice(1)).status).toBe(42);
     expect(f.wait(assets, assets).status).toBe(0);
   });

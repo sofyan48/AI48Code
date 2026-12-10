@@ -2941,9 +2941,7 @@ fn parse_macos_notification_backend(
     };
 
     match value.trim().to_ascii_lowercase().as_str() {
-        "ai48code" | "ai48code-notifier" | "ai48code_notifier" | "notifier" | "native"
-        // Pre-rebrand values keep working.
-        | "crabcode" | "crabcode-notifier" | "crabcode_notifier" => {
+        "ai48code" | "ai48code-notifier" | "ai48code_notifier" | "notifier" | "native" => {
             MacosNotificationBackend::AI48CodeNotifier
         }
         "osascript" | "script" => MacosNotificationBackend::Osascript,
@@ -4112,7 +4110,7 @@ mod tests {
         assert_eq!(editor.overrides.len(), 2);
         assert!(diagnostics.warnings.is_empty());
         let schema: Value =
-            serde_json::from_str(include_str!("../../crabcode.schema.json")).unwrap();
+            serde_json::from_str(include_str!("../../ai48code.schema.json")).unwrap();
         assert_eq!(
             schema["properties"]["fileActions"]["$ref"],
             "#/$defs/FileActionsConfigFile"
@@ -4245,7 +4243,7 @@ mod tests {
     #[test]
     fn editor_schema_exposes_text_and_ordered_overrides() {
         let schema: Value =
-            serde_json::from_str(include_str!("../../crabcode.schema.json")).unwrap();
+            serde_json::from_str(include_str!("../../ai48code.schema.json")).unwrap();
         let props = &schema["$defs"]["EditorConfigFile"]["anyOf"][1]["properties"];
         assert_eq!(
             props["text"]["anyOf"][0]["$ref"],

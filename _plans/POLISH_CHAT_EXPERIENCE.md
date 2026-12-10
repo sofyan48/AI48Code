@@ -2,7 +2,7 @@
 
 ## Overview
 
-Complete UI refactoring of the chat experience in crabcode to improve readability, add scrollability, and enhance AI response metadata display.
+Complete UI refactoring of the chat experience in ai48code to improve readability, add scrollability, and enhance AI response metadata display.
 
 ---
 
@@ -189,7 +189,7 @@ Streaming... 23t/s                     ← Real-time tokens/sec while streaming
 - **AI metadata icon (▣)**: Bright agent mode color
 - **AI metadata agent type** (Plan/Build): Bright agent mode color
 - **AI metadata separators, model ID, tokens/s, duration**: Dimmed/subdued color
-- Consistent with existing crabcode theme
+- Consistent with existing ai48code theme
 
 ### Performance
 

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Bring crabcode close to OpenCode basic-tool and permission behavior while fitting the current Rust architecture.
+Bring ai48code close to OpenCode basic-tool and permission behavior while fitting the current Rust architecture.
 
 ## Scope
 
@@ -15,7 +15,7 @@ This plan covers:
 
 This plan does **not** attempt full feature parity with every OpenCode tool in one pass.
 
-## Current State (crabcode)
+## Current State (ai48code)
 
 - Tools are globally registered and effectively globally available.
 - Agent mode exists in UI, but does not materially change tool access.

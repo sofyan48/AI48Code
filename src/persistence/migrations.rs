@@ -24,6 +24,10 @@ pub fn run_migrations(db: &mut Connection) -> Result<()> {
         migrate_to_v5(db)?;
     }
 
+    if current_version < 6 {
+        migrate_to_v6(db)?;
+    }
+
     Ok(())
 }
 
@@ -59,6 +63,22 @@ mod tests {
     }
 
     #[test]
+    fn migration_v6_adds_session_heartbeat_column() {
+        let mut db = Connection::open_in_memory().unwrap();
+        run_migrations(&mut db).unwrap();
+
+        let columns: Vec<String> = db
+            .prepare("PRAGMA table_info(sessions)")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(1))
+            .unwrap()
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .unwrap();
+        assert!(columns.iter().any(|column| column == "heartbeat_at"));
+        assert_eq!(get_current_version(&db).unwrap(), 6);
+    }
+
+    #[test]
     fn migration_v5_converges_both_historical_v4_schemas() {
         for extra_columns in [
             "tokens_per_sec REAL",
@@ -84,7 +104,7 @@ mod tests {
             ] {
                 assert!(columns.iter().any(|candidate| candidate == column));
             }
-            assert_eq!(get_current_version(&db).unwrap(), 5);
+            assert_eq!(get_current_version(&db).unwrap(), 6);
         }
     }
 }
@@ -214,6 +234,20 @@ fn migrate_to_v5(db: &mut Connection) -> Result<()> {
     );
     tx.execute(
         "INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (5, strftime('%s', 'now'))",
+        params![],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn migrate_to_v6(db: &mut Connection) -> Result<()> {
+    let tx = db.transaction()?;
+    // Liveness stamp for streaming/waiting sessions. Several ai48code
+    // processes can share one history database, so crash recovery only
+    // interrupts active sessions whose owner stopped heartbeating.
+    let _ = tx.execute("ALTER TABLE sessions ADD COLUMN heartbeat_at INTEGER", []);
+    tx.execute(
+        "INSERT OR IGNORE INTO migrations (version, applied_at) VALUES (6, strftime('%s', 'now'))",
         params![],
     )?;
     tx.commit()?;

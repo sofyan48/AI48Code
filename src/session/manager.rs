@@ -55,7 +55,17 @@ pub struct SessionManager {
     current_workspace_id: i64,
     current_workspace_path: String,
     current_workspace_name: String,
+    /// DB ids of sessions this process made streaming/waiting; only these
+    /// get heartbeats, so another instance's live sessions are never claimed.
+    owned_active: HashSet<i64>,
+    last_heartbeat: Option<std::time::Instant>,
 }
+
+/// How often a process refreshes the heartbeat of sessions it is streaming.
+pub const SESSION_HEARTBEAT_INTERVAL: std::time::Duration = std::time::Duration::from_secs(10);
+/// An active session whose heartbeat is older than this is treated as left
+/// behind by a crashed process and marked interrupted on load.
+pub const SESSION_HEARTBEAT_STALE_SECS: i64 = 60;
 
 impl SessionManager {
     pub fn new() -> Self {
@@ -78,6 +88,8 @@ impl SessionManager {
             current_workspace_id: 0,
             current_workspace_path,
             current_workspace_name,
+            owned_active: HashSet::new(),
+            last_heartbeat: None,
         }
     }
 
@@ -144,6 +156,9 @@ impl SessionManager {
     }
 
     fn load_sessions_from_db(&mut self, dao: &HistoryDAO) -> Result<(), SessionError> {
+        // Crash recovery: only sessions whose owner stopped heartbeating are
+        // interrupted; streams live in another instance keep their status.
+        let _ = dao.recover_stale_active_sessions(SESSION_HEARTBEAT_STALE_SECS);
         let db_sessions = dao
             .list_sessions()
             .map_err(|e| SessionError::PersistenceError(e.to_string()))?;
@@ -162,10 +177,6 @@ impl SessionManager {
             session.workspace_name = db_session.workspace_name;
             session.workspace_sort_order = db_session.workspace_sort_order;
             session.status = SessionStatus::from_str(&db_session.status);
-            if session.status.is_active() {
-                session.status = SessionStatus::Interrupted;
-                let _ = dao.set_session_status(db_session.id, session.status.as_str(), None);
-            }
             session.pinned_at = db_session
                 .pinned_at
                 .map(|ts| std::time::UNIX_EPOCH + std::time::Duration::from_secs(ts as u64));
@@ -887,6 +898,11 @@ impl SessionManager {
         if let Some(ref dao) = self.history_dao {
             if let Some(db_id) = self.id_mapping.get(id) {
                 let _ = dao.set_session_status(*db_id, status.as_str(), last_error);
+                if status.is_active() {
+                    self.owned_active.insert(*db_id);
+                } else {
+                    self.owned_active.remove(db_id);
+                }
             }
         }
 
@@ -896,6 +912,26 @@ impl SessionManager {
         }
 
         Ok(())
+    }
+
+    /// Refreshes the heartbeat of sessions this process is streaming, at most
+    /// once per [`SESSION_HEARTBEAT_INTERVAL`]. Cheap to call every frame.
+    pub fn heartbeat_if_due(&mut self) {
+        if self.owned_active.is_empty() {
+            return;
+        }
+        let now = std::time::Instant::now();
+        if self
+            .last_heartbeat
+            .is_some_and(|last| now.duration_since(last) < SESSION_HEARTBEAT_INTERVAL)
+        {
+            return;
+        }
+        self.last_heartbeat = Some(now);
+        if let Some(ref dao) = self.history_dao {
+            let ids: Vec<i64> = self.owned_active.iter().copied().collect();
+            let _ = dao.touch_session_heartbeats(&ids);
+        }
     }
 
     pub fn toggle_session_pin(&mut self, id: &str) -> Result<bool, SessionError> {
@@ -1059,6 +1095,7 @@ impl SessionManager {
             self.children_by_parent.remove(id);
             if let Some(db_id) = self.id_mapping.remove(id) {
                 self.db_id_to_id.remove(&db_id);
+                self.owned_active.remove(&db_id);
             }
             self.hydrated_sessions.remove(id);
             self.message_counts.remove(id);
@@ -1136,6 +1173,92 @@ mod tests {
         assert_eq!(manager.descendant_position(&root, "missing"), None);
         assert_eq!(manager.descendant_position(&root, &root), None);
         assert_eq!(manager.descendant_position(&child_a, &grandchild), Some(0));
+    }
+
+    fn streaming_session_in(path: &std::path::Path) -> (SessionManager, String, i64) {
+        let mut manager = SessionManager::new()
+            .with_history_dao(HistoryDAO::open_test_database(path).unwrap())
+            .unwrap();
+        let id = manager.create_session(None);
+        manager
+            .set_session_status(&id, SessionStatus::Streaming, None)
+            .unwrap();
+        let db_id = manager.id_mapping[&id];
+        (manager, id, db_id)
+    }
+
+    #[test]
+    fn loading_history_keeps_sessions_another_instance_is_streaming() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let (_live, id, _) = streaming_session_in(&path);
+
+        let other = SessionManager::new()
+            .with_history_dao(HistoryDAO::open_test_database(&path).unwrap())
+            .unwrap();
+
+        assert_eq!(other.sessions[&id].status, SessionStatus::Streaming);
+    }
+
+    #[test]
+    fn loading_history_interrupts_sessions_whose_heartbeat_went_stale() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let (crashed, id, db_id) = streaming_session_in(&path);
+        drop(crashed);
+        let dao = HistoryDAO::open_test_database(&path).unwrap();
+        let stale = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64
+            - SESSION_HEARTBEAT_STALE_SECS
+            - 5;
+        dao.set_session_heartbeat_for_test(db_id, Some(stale))
+            .unwrap();
+
+        let recovered = SessionManager::new().with_history_dao(dao).unwrap();
+
+        assert_eq!(recovered.sessions[&id].status, SessionStatus::Interrupted);
+    }
+
+    #[test]
+    fn loading_history_interrupts_active_sessions_without_heartbeat() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let (crashed, id, db_id) = streaming_session_in(&path);
+        drop(crashed);
+        // Rows written before the heartbeat column existed have no stamp.
+        let dao = HistoryDAO::open_test_database(&path).unwrap();
+        dao.set_session_heartbeat_for_test(db_id, None).unwrap();
+
+        let recovered = SessionManager::new().with_history_dao(dao).unwrap();
+
+        assert_eq!(recovered.sessions[&id].status, SessionStatus::Interrupted);
+    }
+
+    #[test]
+    fn heartbeat_refreshes_only_sessions_this_process_is_streaming() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let (mut live, id, db_id) = streaming_session_in(&path);
+        let mut other = SessionManager::new()
+            .with_history_dao(HistoryDAO::open_test_database(&path).unwrap())
+            .unwrap();
+        let probe = HistoryDAO::open_test_database(&path).unwrap();
+
+        probe
+            .set_session_heartbeat_for_test(db_id, Some(1))
+            .unwrap();
+        other.heartbeat_if_due();
+        assert_eq!(probe.session_heartbeat_for_test(db_id).unwrap(), Some(1));
+
+        live.heartbeat_if_due();
+        assert!(probe.session_heartbeat_for_test(db_id).unwrap().unwrap() > 1);
+
+        live.set_session_status(&id, SessionStatus::Idle, None)
+            .unwrap();
+        assert_eq!(probe.session_heartbeat_for_test(db_id).unwrap(), None);
+        assert!(live.owned_active.is_empty());
     }
 
     #[test]

@@ -1,10 +1,10 @@
 {
-  "name": "crabcode",
+  "name": "ai48code",
   "version": "0.0.14",
   "description": "Rust AI CLI coding agent with a beautiful terminal UI",
   "main": "bin.js",
   "bin": {
-    "crabcode": "./bin.js"
+    "ai48code": "./bin.js"
   },
   "scripts": {
     "postinstall": "node install.js"
@@ -20,7 +20,7 @@
     "terminal",
     "rust"
   ],
-  "author": "Blankeos",
+  "author": "sofyan48",
   "license": "MIT",
   "files": [
     "install.js",

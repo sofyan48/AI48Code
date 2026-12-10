@@ -1,12 +1,12 @@
 # First Paint Speed (vs Codex)
 
-Target: Codex ~53ms first frame. Crabcode today: ~103–123ms (`PERF.md`).
+Target: Codex ~53ms first frame. ai48code today: ~103–123ms (`PERF.md`).
 
 ## Ranked wins
 
 | Rank | Win | Est. | Status |
 |------|-----|------|--------|
-| 1 | Skip blocking `supports_keyboard_enhancement()` (CSI probe + timeout). Always push enhancement flags like Codex. Opt out: `CRABCODE_DISABLE_KEYBOARD_ENHANCEMENT`. | 10–50ms | done |
+| 1 | Skip blocking `supports_keyboard_enhancement()` (CSI probe + timeout). Always push enhancement flags like Codex. Opt out: `ai48code_DISABLE_KEYBOARD_ENHANCEMENT`. | 10–50ms | done |
 | 2 | Defer `SessionManager` SQLite history until after first draw. Sync load only for `--session`. | 5–30ms | done |
 | 3 | Split `App::new`: minimal shell for frame 0; hydrate config/prefs/themes/skills after. Codex `StartupDraft` pattern. | 20–40ms | done |
 | 4 | Theme resolve before first paint (peek config + prefs + discover); keep skills/autocomplete deferred. | flash fix | done |
@@ -29,4 +29,4 @@ Target: Codex ~53ms first frame. Crabcode today: ~103–123ms (`PERF.md`).
 
 ## Measurement
 
-Re-run `scripts/bench-perf.py` / `PERF.md` workflow after each win. Prefer `CRABCODE_STARTUP_DIAG=1` spans if we add timed checkpoints.
+Re-run `scripts/bench-perf.py` / `PERF.md` workflow after each win. Prefer `ai48code_STARTUP_DIAG=1` spans if we add timed checkpoints.

@@ -1,5 +1,5 @@
 {
-  "$schema": "crabcode.schema.json",
+  "$schema": "ai48code.schema.json",
   // AI48Code theme id (see src/generated_themes/carbonfox.json)
   // "theme": "vercel",
   "notifications": {

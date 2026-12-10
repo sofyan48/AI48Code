@@ -1,12 +1,12 @@
-# Crabcode Tool System Implementation Plan
+# ai48code Tool System Implementation Plan
 
 ## Overview
 
-This document outlines the implementation plan for adding OpenCode-style tool system to crabcode. We'll implement the 6 core file system tools first, building on crabcode's existing Rust architecture.
+This document outlines the implementation plan for adding OpenCode-style tool system to ai48code. We'll implement the 6 core file system tools first, building on ai48code's existing Rust architecture.
 
 ## Current State Analysis
 
-Crabcode already has:
+ai48code already has:
 - Basic agent module structure (`src/agent/`)
 - File autocomplete functionality (`src/autocomplete/file.rs`)
 - Ignore patterns support (stub in `src/utils/ignore.rs`)

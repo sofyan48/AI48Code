@@ -6,9 +6,9 @@ description: >-
   "icon for heart", "list icons", "delete icon", "rename icon", "sync icons",
   "reconcile icons", "iconmate", "iconify".
 metadata:
-  author: blankeos
+  author: sofyan48
   version: "1.2.0"
-  repository: https://github.com/Blankeos/iconmate
+  repository: https://github.com/sofyan48/iconmate
 license: MIT
 ---
 

@@ -4,11 +4,11 @@ Internal planning note. This is not public user guidance yet, and it should stay
 
 Last updated: 2026-05-31.
 
-> **Architecture update:** [`OPTION4_DAEMON_BACKEND.md`](./OPTION4_DAEMON_BACKEND.md) is the chosen implementation path and supersedes older lifecycle language in this document. Normal `crabcode` now means local daemon `ensure` + TUI attach; `crabcode serve` explicitly runs that same daemon headlessly/foreground; `crabcode stop` stops the discovered local daemon; and `crabcode attach <url>` targets an explicit host. This document remains useful for remote product UX and safety guidance.
+> **Architecture update:** [`OPTION4_DAEMON_BACKEND.md`](./OPTION4_DAEMON_BACKEND.md) is the chosen implementation path and supersedes older lifecycle language in this document. Normal `ai48code` now means local daemon `ensure` + TUI attach; `ai48code serve` explicitly runs that same daemon headlessly/foreground; `ai48code stop` stops the discovered local daemon; and `ai48code attach <url>` targets an explicit host. This document remains useful for remote product UX and safety guidance.
 
 ## Product Goal
 
-Make crabcode usable when the machine that owns the workspace is not the machine in the user's hands.
+Make ai48code usable when the machine that owns the workspace is not the machine in the user's hands.
 
 The product model should be simple enough to remember:
 
@@ -16,14 +16,14 @@ The product model should be simple enough to remember:
 
 The important cases are:
 
-- A developer uses crabcode installed on a VPS, desktop, homelab box, or laptop from another computer.
-- A developer controls crabcode from a phone while away from the keyboard.
-- A developer uses an iPad or other tablet to SSH into a VPS/Mac mini, starts crabcode remote access, then uses the tablet browser to control crabcode and view the app being developed on the remote machine.
+- A developer uses ai48code installed on a VPS, desktop, homelab box, or laptop from another computer.
+- A developer controls ai48code from a phone while away from the keyboard.
+- A developer uses an iPad or other tablet to SSH into a VPS/Mac mini, starts ai48code remote access, then uses the tablet browser to control ai48code and view the app being developed on the remote machine.
 - A developer starts a long agent run, disconnects, and later resumes from another device without losing stream state.
-- A developer starts crabcode on a host, then can use either a phone browser, another laptop TUI, or a quick non-interactive prompt against the same host URL.
+- A developer starts ai48code on a host, then can use either a phone browser, another laptop TUI, or a quick non-interactive prompt against the same host URL.
 - A developer can use this safely without exposing a write-capable coding agent directly to the public internet.
 
-This should stay terminal-first. Remote access is about reaching the same terminal-native agent from more places, not turning crabcode into a hosted cloud product.
+This should stay terminal-first. Remote access is about reaching the same terminal-native agent from more places, not turning ai48code into a hosted cloud product.
 
 Scope decision: this is personal-device and personal-VPS access for now. Team/shared access, workspace collaboration, and multi-user permission models are later problems.
 
@@ -33,57 +33,57 @@ Make remote access a first-class host/client shape:
 
 ```bash
 # Host machine / VPS
-crabcode serve
+ai48code serve
 
 # Phone / tablet
 # Open the printed browser URL.
 
 # Another laptop
-crabcode attach <url>
+ai48code attach <url>
 
 # Script, launcher, or quick remote prompt
-crabcode -p --attach <url> "continue the refactor"
+ai48code -p --attach <url> "continue the refactor"
 ```
 
-The machine-wide daemon is the primitive. Normal `crabcode` ensures it and attaches a local TUI. `crabcode serve` explicitly runs the same daemon headlessly in the foreground, while `crabcode stop` ends the discovered local daemon. The daemon owns workspaces, credentials, session history, active generations, permission prompts, and pairing. Browser access, `crabcode attach`, and `crabcode -p --attach` are clients of the same service protocol.
+The machine-wide daemon is the primitive. Normal `ai48code` ensures it and attaches a local TUI. `ai48code serve` explicitly runs the same daemon headlessly in the foreground, while `ai48code stop` ends the discovered local daemon. The daemon owns workspaces, credentials, session history, active generations, permission prompts, and pairing. Browser access, `ai48code attach`, and `ai48code -p --attach` are clients of the same service protocol.
 
-Support what already works first: SSH into the remote machine, run `crabcode` inside `tmux` or `zellij`, and document Tailscale as the preferred private network path. But the target product should not stop at SSH. The ten-out-of-ten version is a host URL that can be used from a phone browser, a remote terminal client, or a non-interactive CLI prompt.
+Support what already works first: SSH into the remote machine, run `ai48code` inside `tmux` or `zellij`, and document Tailscale as the preferred private network path. But the target product should not stop at SSH. The ten-out-of-ten version is a host URL that can be used from a phone browser, a remote terminal client, or a non-interactive CLI prompt.
 
 The first polished host output should look like:
 
 ```text
-crabcode host ready
+ai48code host ready
 
 Workspace: /home/carlo/project
 Browser:   http://devbox:8421
-Attach:    crabcode attach http://devbox:8421
-Prompt:    crabcode -p --attach http://devbox:8421 "..."
+Attach:    ai48code attach http://devbox:8421
+Prompt:    ai48code -p --attach http://devbox:8421 "..."
 Pair:      482-119  expires in 10 minutes
 ```
 
 The browser UI and `attach` TUI must not become separate implementations. Build one authenticated host API and event stream, then put thin clients on top:
 
 - Phone browser: touch-first prompt, approve, cancel, and preview-link control.
-- `crabcode attach <url>`: terminal-native remote TUI that feels like local crabcode, with clear remote host/cwd/model status.
-- `crabcode -p --attach <url>`: non-interactive remote prompt for scripts, aliases, launchers, and quick follow-ups.
+- `ai48code attach <url>`: terminal-native remote TUI that feels like local ai48code, with clear remote host/cwd/model status.
+- `ai48code -p --attach <url>`: non-interactive remote prompt for scripts, aliases, launchers, and quick follow-ups.
 - Future clients: native app, desktop app, shortcuts, or automation can reuse the same protocol if they become worth building.
 
 Do not build a separate native app yet. A separate app adds release, auth, pairing, mobile UX, and protocol maintenance before we even know if the runtime protocol is correct. If mobile browser limitations become the real blocker, revisit a native app after the web companion exists.
 
-Recommend Tailscale, but do not require it. The default docs should say "use SSH over Tailscale if you can; plain SSH with key auth is also fine on a hardened VPS." Tailscale is one example of a private overlay network: a way to make selected personal devices able to reach each other without exposing services to the whole internet. Similar options include WireGuard-based setups, ZeroTier, NetBird, and Cloudflare Access/Tunnel-style SSH access. Tailscale is the easiest default to explain, but crabcode should only require ordinary network reachability plus its own auth.
+Recommend Tailscale, but do not require it. The default docs should say "use SSH over Tailscale if you can; plain SSH with key auth is also fine on a hardened VPS." Tailscale is one example of a private overlay network: a way to make selected personal devices able to reach each other without exposing services to the whole internet. Similar options include WireGuard-based setups, ZeroTier, NetBird, and Cloudflare Access/Tunnel-style SSH access. Tailscale is the easiest default to explain, but ai48code should only require ordinary network reachability plus its own auth.
 
-For browser access, prefer a private overlay network or localhost tunnel. Treat public exposure as out of scope for write-capable crabcode access unless we later add strong auth, clear warnings, and a narrow sharing mode.
+For browser access, prefer a private overlay network or localhost tunnel. Treat public exposure as out of scope for write-capable ai48code access unless we later add strong auth, clear warnings, and a narrow sharing mode.
 
 ## Current State
 
-crabcode is currently a local TUI process:
+ai48code is currently a local TUI process:
 
 - `src/main.rs` owns raw terminal setup, alternate screen, crossterm events, and the main event loop.
 - `src/app.rs` owns the active TUI state, session state, streaming state, dialogs, permissions, and model selection.
 - `src/persistence/history.rs` persists workspaces, sessions, and messages to SQLite.
-- `crabcode -s <session_id>` resumes an existing session after process restart.
-- `crabcode -p "<prompt>"` supports non-interactive print mode.
-- There is no `crabcode serve`, `crabcode attach <url>`, or `crabcode -p --attach <url>`.
+- `ai48code -s <session_id>` resumes an existing session after process restart.
+- `ai48code -p "<prompt>"` supports non-interactive print mode.
+- There is no `ai48code serve`, `ai48code attach <url>`, or `ai48code -p --attach <url>`.
 - There is no HTTP server, websocket server, or remote client protocol.
 - There is no durable active-generation owner. If the TUI process dies, the active stream dies with it.
 
@@ -93,15 +93,15 @@ The existing multiworkspace plan already points at the architectural prerequisit
 
 ### Mode A: SSH + terminal multiplexer
 
-This should be the first documented remote usage because it requires almost no crabcode changes.
+This should be the first documented remote usage because it requires almost no ai48code changes.
 
 Expected workflow:
 
 ```bash
 tailscale ssh devbox
 cd ~/code/project
-tmux new -A -s crabcode
-crabcode
+tmux new -A -s ai48code
+ai48code
 ```
 
 Or with normal SSH:
@@ -109,8 +109,8 @@ Or with normal SSH:
 ```bash
 ssh devbox
 cd ~/code/project
-tmux new -A -s crabcode
-crabcode
+tmux new -A -s ai48code
+ai48code
 ```
 
 This works for another PC and can work from a phone using a mobile SSH client. The phone experience will be constrained by terminal input, keyboard shortcuts, screen size, and copy/paste, but it is the safest first answer.
@@ -119,7 +119,7 @@ Immediate polish work for this mode:
 
 - Make `/connect` fully usable on headless machines. Browser OAuth needs a copyable URL and code path, and API-key auth needs to be comfortable over SSH.
 - Make terminal resize behavior reliable on small screens.
-- Keep `crabcode -s <session_id>` prominent after exit.
+- Keep `ai48code -s <session_id>` prominent after exit.
 - Consider a short "remote terminal checklist" in public docs later: install, authenticate, use `tmux`, use Tailscale or hardened SSH, avoid running as root.
 - Decide whether sounds and desktop notifications should auto-disable or degrade cleanly when running over SSH.
 
@@ -127,34 +127,34 @@ Immediate polish work for this mode:
 
 This is the real product foundation.
 
-`crabcode serve` explicitly starts the machine-wide daemon headlessly in the foreground. The host manages all local workspaces, owns active generations, persists events, serves the phone UI when published, accepts terminal attaches, and lets clients disconnect/reconnect without killing work. Normal `crabcode` starts the same implementation as a detached service when local discovery finds no healthy daemon.
+`ai48code serve` explicitly starts the machine-wide daemon headlessly in the foreground. The host manages all local workspaces, owns active generations, persists events, serves the phone UI when published, accepts terminal attaches, and lets clients disconnect/reconnect without killing work. Normal `ai48code` starts the same implementation as a detached service when local discovery finds no healthy daemon.
 
 Expected workflow:
 
 ```bash
 cd ~/code/project
-crabcode serve
+ai48code serve
 ```
 
 Expected output:
 
 ```text
-crabcode host ready
+ai48code host ready
 
 Workspace: /home/carlo/project
 Browser:   http://devbox:8421
-Attach:    crabcode attach http://devbox:8421
-Prompt:    crabcode -p --attach http://devbox:8421 "..."
+Attach:    ai48code attach http://devbox:8421
+Prompt:    ai48code -p --attach http://devbox:8421 "..."
 Pair:      482-119  expires in 10 minutes
 ```
 
 Expected shape:
 
-- Runtime socket under the crabcode state dir for local clients, such as `~/.local/state/crabcode/runtime.sock`.
+- Runtime socket under the ai48code state dir for local clients, such as `~/.local/state/ai48code/runtime.sock`.
 - HTTP API and event stream for browser/remote clients.
-- Host starts explicitly in the foreground with `crabcode serve`, or on demand as a detached service when normal `crabcode` runs.
-- Host exits only through `crabcode stop`, foreground `Ctrl-C`, machine shutdown, or failure. V1 has no idle/last-client timeout.
-- Host keeps provider credentials on the machine running crabcode.
+- Host starts explicitly in the foreground with `ai48code serve`, or on demand as a detached service when normal `ai48code` runs.
+- Host exits only through `ai48code stop`, foreground `Ctrl-C`, machine shutdown, or failure. V1 has no idle/last-client timeout.
+- Host keeps provider credentials on the machine running ai48code.
 - Host exposes no general-purpose terminal and no arbitrary port proxy.
 - Host emits durable session events and status snapshots so clients can replay state after reconnecting.
 - Host prints a browser URL, attach command, print-mode attach command, short-lived pairing code, and ideally a terminal QR code.
@@ -190,7 +190,7 @@ Build browser, terminal attach, and print-mode attach against the same host prot
 
 #### Phone browser
 
-The phone surface should be a small touch-native frontend. Do not adapt the current TUI directly for the browser: crabcode's current TUI is keyboard-driven, while the phone use case is mobile text entry, quick glance/control, and approvals while away from the keyboard.
+The phone surface should be a small touch-native frontend. Do not adapt the current TUI directly for the browser: ai48code's current TUI is keyboard-driven, while the phone use case is mobile text entry, quick glance/control, and approvals while away from the keyboard.
 
 Minimal useful slice:
 
@@ -210,15 +210,15 @@ The phone client should default toward a prompt/approve role, not a full IDE rol
 
 #### Terminal attach
 
-`crabcode attach <url>` should launch a remote TUI client for another laptop or terminal-capable tablet.
+`ai48code attach <url>` should launch a remote TUI client for another laptop or terminal-capable tablet.
 
 Expected workflow:
 
 ```bash
-crabcode attach http://devbox:8421
+ai48code attach http://devbox:8421
 ```
 
-It should feel like local crabcode, with persistent remote context in the UI:
+It should feel like local ai48code, with persistent remote context in the UI:
 
 ```text
 remote: devbox  cwd: /home/carlo/project  model: opencode/big-pickle
@@ -228,12 +228,12 @@ Attach should support the same core actions as the local TUI: session list, tran
 
 #### Print-mode attach
 
-`crabcode -p --attach <url> "..."` should submit a prompt to the host and stream the result to stdout.
+`ai48code -p --attach <url> "..."` should submit a prompt to the host and stream the result to stdout.
 
 Expected workflow:
 
 ```bash
-crabcode -p --attach http://devbox:8421 "continue the next step"
+ai48code -p --attach http://devbox:8421 "continue the next step"
 ```
 
 This is useful for scripts, aliases, launchers, phone shortcuts, and quick prompts from a second laptop. It is also the simplest client and should be implemented early as a protocol proving ground before the full remote TUI.
@@ -243,9 +243,9 @@ This is useful for scripts, aliases, launchers, phone shortcuts, and quick promp
 After a successful pairing, users should be able to name and reuse hosts:
 
 ```bash
-crabcode hosts
-crabcode attach devbox
-crabcode -p --attach devbox "summarize the current state"
+ai48code hosts
+ai48code attach devbox
+ai48code -p --attach devbox "summarize the current state"
 ```
 
 Remembered hosts should store host URL, display name, trust token, last-used time, and possibly a friendly workspace label. They must not store provider credentials.
@@ -255,9 +255,9 @@ Remembered hosts should store host URL, display name, trust token, last-used tim
 The iPad/VPS workflow should be possible:
 
 1. SSH into the VPS or Mac mini from an iPad terminal app.
-2. Start the project and crabcode remote access from the remote shell.
-3. Open the paired crabcode browser UI on the iPad.
-4. Use crabcode from the browser and preview the app running on the remote machine.
+2. Start the project and ai48code remote access from the remote shell.
+3. Open the paired ai48code browser UI on the iPad.
+4. Use ai48code from the browser and preview the app running on the remote machine.
 
 Important network detail: `localhost:3000` in the iPad browser means the iPad, not the VPS/Mac mini. To view a dev server running on the remote host, the browser needs one of these:
 
@@ -265,9 +265,9 @@ Important network detail: `localhost:3000` in the iPad browser means the iPad, n
 - SSH local port forwarding from the iPad SSH client, if that client supports it reliably.
 - A separate tunnel or proxy tool intended for app previews.
 
-Product boundary: crabcode should not own serving arbitrary dev-server ports.
+Product boundary: ai48code should not own serving arbitrary dev-server ports.
 
-crabcode can help by:
+ai48code can help by:
 
 - Documenting the common options: Tailscale/private-network direct access, SSH local forwarding, or external tunnel tools.
 - Letting the user save or pin preview URLs in the remote UI.
@@ -276,7 +276,7 @@ crabcode can help by:
 - Offering a preview-link panel in the browser and attach TUI, scoped to the active workspace/session.
 - Supporting simple localhost-to-remote hints, such as "the host printed `localhost:3000`; try `http://devbox:3000` or your Tailscale host URL."
 
-This keeps the security boundary clearer. crabcode controls crabcode sessions; network/tunnel tools expose dev servers.
+This keeps the security boundary clearer. ai48code controls ai48code sessions; network/tunnel tools expose dev servers.
 
 ## Product Details That Make This Feel Native
 
@@ -320,15 +320,15 @@ Presence is not collaboration yet. It is there to reduce ambiguity when multiple
 The first pairing can optionally save a friendly host alias:
 
 ```bash
-crabcode attach devbox
-crabcode -p --attach devbox "what is currently running?"
+ai48code attach devbox
+ai48code -p --attach devbox "what is currently running?"
 ```
 
 Aliases should be local to the attaching device and map to a URL plus trust token. They should be easy to list, rename, and forget.
 
 ## Protocol Shape
 
-Use one event/API contract for the browser UI, `crabcode attach`, and `crabcode -p --attach`.
+Use one event/API contract for the browser UI, `ai48code attach`, and `ai48code -p --attach`.
 
 Session event envelope:
 
@@ -369,24 +369,24 @@ Replay rule: a client should be able to load the latest session snapshot, subscr
 
 ## Security Defaults
 
-Remote crabcode is write-capable by design, so defaults must be conservative.
+Remote ai48code is write-capable by design, so defaults must be conservative.
 
 - Bind localhost only unless the user explicitly passes a non-local bind address.
-- Never recommend opening a crabcode HTTP port directly to the public internet.
+- Never recommend opening a ai48code HTTP port directly to the public internet.
 - Require authentication for browser, attach, and print-mode attach clients, even on a tailnet.
 - Use a short-lived pairing code for new clients.
 - Store trusted client tokens separately from provider credentials.
 - Include CSRF and Origin checks for browser routes.
 - Use backend API routes for the mobile frontend. Do not expose a browser terminal.
-- Do not expose arbitrary remote ports. crabcode should not become a general-purpose open proxy.
+- Do not expose arbitrary remote ports. ai48code should not become a general-purpose open proxy.
 - Show remote host, cwd, model, agent, and pending command/file changes in permission prompts.
 - Show the requesting/approving device role in permission prompts and audit events.
 - Let the host restrict client roles, such as phone prompt/approve only, attach TUI full control, or monitor read-only.
-- Keep provider credentials on the machine running crabcode. Do not sync `auth.json` between devices in the first design.
+- Keep provider credentials on the machine running ai48code. Do not sync `auth.json` between devices in the first design.
 - Log remote approvals and denials into the session event stream.
 - Allow multiple controlling devices for the same session, but make state-changing operations idempotent and auditable.
 - Show presence/activity for connected controlling devices.
-- Keep the daemon alive after clients detach. Shut it down explicitly with `crabcode stop` (or foreground `Ctrl-C` for `crabcode serve`).
+- Keep the daemon alive after clients detach. Shut it down explicitly with `ai48code stop` (or foreground `Ctrl-C` for `ai48code serve`).
 - Treat public internet sharing as a non-goal for now. A private overlay network is acceptable; a public URL to a write-capable coding agent is not the default shape.
 
 ## Private Network Position
@@ -395,7 +395,7 @@ Recommend Tailscale as the easiest private-network path, especially for phone an
 
 Good default wording for public docs later:
 
-> For personal remote access, use SSH over Tailscale or another private network when possible. It keeps crabcode reachable only from your selected devices. A normal SSH setup with key auth is also fine on a hardened VPS.
+> For personal remote access, use SSH over Tailscale or another private network when possible. It keeps ai48code reachable only from your selected devices. A normal SSH setup with key auth is also fine on a hardened VPS.
 
 Docs we should reference later:
 
@@ -407,14 +407,14 @@ Docs we should reference later:
 - NetBird SSH docs: https://docs.netbird.io/how-to/ssh
 - Cloudflare browser SSH docs: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/use-cases/ssh/ssh-browser-rendering/
 
-Implementation implication: crabcode does not need to integrate with Tailscale or any private-network provider APIs for v1. We only need to avoid fighting them by binding cleanly to localhost or a chosen address and by documenting the safe path.
+Implementation implication: ai48code does not need to integrate with Tailscale or any private-network provider APIs for v1. We only need to avoid fighting them by binding cleanly to localhost or a chosen address and by documenting the safe path.
 
 Possible convenience later:
 
 ```bash
-crabcode serve --bind 127.0.0.1:8421
-crabcode serve --bind 100.x.y.z:8421
-crabcode serve --bind tailnet
+ai48code serve --bind 127.0.0.1:8421
+ai48code serve --bind 100.x.y.z:8421
+ai48code serve --bind tailnet
 ```
 
 `--bind tailnet` should only exist if we can make the behavior predictable. Otherwise, keep the primitive explicit and let users pass the address they want.
@@ -425,10 +425,10 @@ crabcode serve --bind tailnet
 
 - Keep this document internal.
 - Target the host/client model: one machine hosts, every other device attaches.
-- Remote v1 should include `crabcode serve`, phone browser access, `crabcode -p --attach`, and `crabcode attach`.
+- Remote v1 should include `ai48code serve`, phone browser access, `ai48code -p --attach`, and `ai48code attach`.
 - Treat phone access as a full remote control surface, not read-only monitoring.
 - Keep the scope personal-device/personal-VPS for now.
-- Make `crabcode serve`, `crabcode attach`, and `crabcode -p --attach` visible in help once implemented.
+- Make `ai48code serve`, `ai48code attach`, and `ai48code -p --attach` visible in help once implemented.
 - Use a minimal touch-native frontend as the first browser slice.
 - Do not pursue a browser terminal path for this plan.
 
@@ -462,9 +462,9 @@ Define the host/client contract before building individual clients.
 
 This phase should be mostly internal Rust types and adapters. It is the guardrail that keeps browser, attach TUI, and print attach from becoming three separate products.
 
-### Phase 3: Host runtime and `crabcode serve`
+### Phase 3: Host runtime and `ai48code serve`
 
-- Add visible `crabcode serve`.
+- Add visible `ai48code serve`.
 - Start with localhost binding by default.
 - Add explicit command-line warnings when binding to non-local addresses.
 - Print browser URL, attach command, print-mode attach command, pairing code, and QR code if feasible.
@@ -484,7 +484,7 @@ This phase should reuse the multiworkspace/session persistence work rather than 
 Implement the simplest non-browser client first:
 
 ```bash
-crabcode -p --attach http://devbox:8421 "continue the next step"
+ai48code -p --attach http://devbox:8421 "continue the next step"
 ```
 
 - Resolve host aliases as well as raw URLs.
@@ -512,8 +512,8 @@ This is the fastest way to prove the host protocol from outside the original TUI
 Implement the richer terminal client:
 
 ```bash
-crabcode attach http://devbox:8421
-crabcode attach devbox
+ai48code attach http://devbox:8421
+ai48code attach devbox
 ```
 
 - Render a TUI client backed by host snapshots and session events.
@@ -526,11 +526,11 @@ crabcode attach devbox
 
 This is no longer a later consideration; `OPTION4_DAEMON_BACKEND.md` makes it the starting architecture.
 
-- Normal `crabcode` discovers or starts the machine-wide local backend, then attaches.
-- `crabcode serve` explicitly runs the same backend headlessly in the foreground.
-- `crabcode stop` stops the discovered local backend.
-- `crabcode attach <url>` targets an explicit local or remote host and does not run local ensure.
-- Use registered local service identity/health under the crabcode state dir.
+- Normal `ai48code` discovers or starts the machine-wide local backend, then attaches.
+- `ai48code serve` explicitly runs the same backend headlessly in the foreground.
+- `ai48code stop` stops the discovered local backend.
+- `ai48code attach <url>` targets an explicit local or remote host and does not run local ensure.
+- Use registered local service identity/health under the ai48code state dir.
 - Let local TUI clients detach/reconnect without killing active generations.
 - Keep the daemon alive until explicit stop; v1 has no idle/last-client timeout.
 
@@ -547,15 +547,15 @@ Only consider a separate app if:
 
 The plan is only a 10/10 if the first complete remote story feels like this:
 
-- A host can run `crabcode serve` and immediately see the browser URL, attach command, print-mode attach command, and pairing code.
+- A host can run `ai48code serve` and immediately see the browser URL, attach command, print-mode attach command, and pairing code.
 - A phone can pair from the printed URL or QR code and submit a prompt without touching SSH.
 - A phone can approve/deny a permission request with enough context to understand the host, cwd, command/file target, model, and requesting device.
-- Another laptop can run `crabcode -p --attach <url> "..."` and stream a remote answer.
-- Another laptop can run `crabcode attach <url>` and get a real remote TUI client.
+- Another laptop can run `ai48code -p --attach <url> "..."` and stream a remote answer.
+- Another laptop can run `ai48code attach <url>` and get a real remote TUI client.
 - Closing the phone browser, losing SSH, or sleeping the attaching laptop does not kill the active generation.
 - Reattaching shows the current transcript and generation state without duplicated approvals or corrupted history.
-- Preview URLs are visible and pinnable, but crabcode does not proxy arbitrary dev-server ports.
-- Remembered hosts make repeat use short: `crabcode attach devbox` and `crabcode -p --attach devbox "..."`.
+- Preview URLs are visible and pinnable, but ai48code does not proxy arbitrary dev-server ports.
+- Remembered hosts make repeat use short: `ai48code attach devbox` and `ai48code -p --attach devbox "..."`.
 
 ## Open Questions
 
@@ -563,13 +563,13 @@ The plan is only a 10/10 if the first complete remote story feels like this:
 - Which client roles should be available in v1, and should browser clients default to `phone` rather than full control?
 - Should remote browser clients be allowed to run every slash command, or should some commands stay attach/SSH-only at first?
 - What is the smallest complete mobile command surface after sessions, prompt input, cancel, approvals, questions, and transcript?
-- Should crabcode auto-detect dev-server URLs from terminal output, or only let users manually add/pin them?
+- Should ai48code auto-detect dev-server URLs from terminal output, or only let users manually add/pin them?
 - Should event streaming use SSE first, WebSocket first, or both behind the same internal event API?
 - How should host aliases be named when one host serves multiple workspaces over time?
 
 ## Non-Goals For Now
 
-- Hosted crabcode cloud.
+- Hosted ai48code cloud.
 - Public internet sharing.
 - Collaborative editing.
 - Syncing provider credentials across devices.

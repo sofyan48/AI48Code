@@ -39,9 +39,9 @@
 ## Implementation Details
 
 ### Storage Locations
-- SQLite Database: ~/.local/share/crabcode/data.db
-- Credentials: ~/.local/share/crabcode/auth.json
-- Provider Cache: ~/.cache/crabcode/providers.json
+- SQLite Database: ~/.local/share/ai48code/data.db
+- Credentials: ~/.local/share/ai48code/auth.json
+- Provider Cache: ~/.cache/ai48code/providers.json
 
 ### Database Schema Version
 Current version: 1

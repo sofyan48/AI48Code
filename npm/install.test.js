@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const { getPlatformInfo, downloadArchive } = require('./install');
 
 const info = {
-  extension: '.tar.gz', filename: 'crabcode-test.tar.gz',
-  url: 'https://example.com/crabcode-test.tar.gz',
+  extension: '.tar.gz', filename: 'ai48code-test.tar.gz',
+  url: 'https://example.com/ai48code-test.tar.gz',
 };
 
 test('current platform uses registry-compatible archives', () => {
@@ -24,7 +24,7 @@ test('older xz assets are retried only after gzip 404', async () => {
     if (urls.length === 1) throw Object.assign(new Error('missing'), { statusCode: 404 });
   });
   assert.equal(result.extension, '.tar.xz');
-  assert.deepEqual(urls, [info.url, 'https://example.com/crabcode-test.tar.xz']);
+  assert.deepEqual(urls, [info.url, 'https://example.com/ai48code-test.tar.xz']);
 });
 
 test('network failures and Windows zip failures do not fallback', async () => {

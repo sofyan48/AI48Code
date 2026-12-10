@@ -3,19 +3,19 @@
 set -e
 
 VERSION="latest"
-REPO="Blankeos/crabcode"
+REPO="sofyan48/AI48code"
 INSTALL_DIR="$HOME/.local/bin"
-BINARY_NAME="crabcode"
+BINARY_NAME="ai48code"
 
-echo "🦀 Installing crabcode..."
+echo "🦀 Installing ai48code..."
 
 # Check if cargo is available
 if command -v cargo &> /dev/null; then
     echo "📦 Installing via cargo..."
-    cargo install crabcode
-    echo "✓ crabcode installed successfully via cargo"
+    cargo install ai48code
+    echo "✓ ai48code installed successfully via cargo"
     echo ""
-    echo "Run: crabcode"
+    echo "Run: ai48code"
     exit 0
 fi
 
@@ -42,13 +42,13 @@ esac
 mkdir -p "$INSTALL_DIR"
 
 # Download binary
-BINARY_URL="https://github.com/${REPO}/releases/download/${VERSION}/crabcode-${OS}-${ARCH}"
+BINARY_URL="https://github.com/${REPO}/releases/download/${VERSION}/ai48code-${OS}-${ARCH}"
 
 if curl -L "$BINARY_URL" -o "$INSTALL_DIR/$BINARY_NAME"; then
     chmod +x "$INSTALL_DIR/$BINARY_NAME"
-    echo "✓ crabcode installed successfully to $INSTALL_DIR/$BINARY_NAME"
+    echo "✓ ai48code installed successfully to $INSTALL_DIR/$BINARY_NAME"
 else
-    echo "❌ Failed to download binary. Please install via cargo: cargo install crabcode"
+    echo "❌ Failed to download binary. Please install via cargo: cargo install ai48code"
     exit 1
 fi
 

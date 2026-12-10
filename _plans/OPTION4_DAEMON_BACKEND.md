@@ -1,4 +1,4 @@
-# Option 4 — Daemon backend (OpenCode-shaped crabcode)
+# Option 4 — Daemon backend (OpenCode-shaped ai48code)
 
 Internal plan. Complements `__remote-usage-plan.md` (product/remote usage) and supersedes **shipping** path in `INPROCESS_REMOTE_CAFE.md` (cafe UX decisions still apply).
 
@@ -25,7 +25,7 @@ Cafe story still works — better, even:
 3. `/remote` opens LAN door (daemon already running).
 4. Phone continues mid-stream.
 5. Lid down; **daemon keeps running** even if TUI later detaches.
-6. `/remote` → Stop closes the door; `crabcode stop` kills the brain.
+6. `/remote` → Stop closes the door; `ai48code stop` kills the brain.
 
 ---
 
@@ -34,13 +34,13 @@ Cafe story still works — better, even:
 > **One machine-wide daemon owns every workspace and agent runtime for the user. Every UI is a client. `/remote` only publishes the already-local API.**
 
 ```
-crabcode
+ai48code
   → ensure daemon (start if needed, local bind)
   → attach TUI
 
-crabcode serve [options]     # explicitly run the daemon headlessly/foreground
-crabcode stop                # stop the discovered local daemon
-crabcode attach <url>        # TUI client to an explicit local/remote host
+ai48code serve [options]     # explicitly run the daemon headlessly/foreground
+ai48code stop                # stop the discovered local daemon
+ai48code attach <url>        # TUI client to an explicit local/remote host
 ```
 
 OpenCode v2 parallel: `Service.ensure()` / `discover()` / `stop()`; TUI and browser are clients of the same HTTP API.
@@ -51,7 +51,7 @@ OpenCode v2 parallel: `Service.ensure()` / `discover()` / `stop()`; TUI and brow
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│  crabcode daemon (one per user/machine)                  │
+│  ai48code daemon (one per user/machine)                  │
 │                                                          │
 │  • sessions, agent runtime, tools, permissions           │
 │  • session event log (seq, multi-subscriber, resume)     │
@@ -74,29 +74,29 @@ OpenCode v2 parallel: `Service.ensure()` / `discover()` / `stop()`; TUI and brow
 
 | Action                       | Effect                                        |
 | ---------------------------- | --------------------------------------------- |
-| `crabcode`                   | `ensure` machine daemon → attach TUI          |
-| `crabcode serve`             | Explicitly run the same daemon headlessly in the foreground |
-| `crabcode stop`              | Gracefully stop the local daemon and its runs |
+| `ai48code`                   | `ensure` machine daemon → attach TUI          |
+| `ai48code serve`             | Explicitly run the same daemon headlessly in the foreground |
+| `ai48code stop`              | Gracefully stop the local daemon and its runs |
 | quit TUI                     | **Detach client**; daemon keeps running        |
 | `/remote`                    | Publish (bind + pair UI)                      |
 | `/remote` while live         | Status dialog (URL, pair, clients) + **Stop** |
 | Stop remote                  | Unpublish; daemon + sessions continue         |
 | daemon shutdown              | Kill backend; all clients drop                |
 
-**No special confirm on TUI quit** (locked). Detaching is normal; killing the daemon is the separate `crabcode stop` action. The daemon does not auto-exit with its last client and has no idle timeout in v1.
+**No special confirm on TUI quit** (locked). Detaching is normal; killing the daemon is the separate `ai48code stop` action. The daemon does not auto-exit with its last client and has no idle timeout in v1.
 
 ### CLI lifecycle contract (locked)
 
 | Command | Contract |
 |---|---|
-| `crabcode` | Discover and health-check the registered local daemon. If absent/stale, launch the same `serve` implementation as a detached service; then attach a TUI. |
-| `crabcode serve [options]` | Run the machine daemon explicitly, headless and in the foreground. Register it for local discovery. `Ctrl-C` performs graceful shutdown and removes its registration. Useful for VPS, service managers, logs, and debugging. |
-| `crabcode stop` | Discover the registered **local** daemon, verify its identity, request authenticated graceful shutdown, wait, then safely escalate if necessary. Remove stale registration. |
-| `crabcode attach <url>` | Attach a TUI to the exact supplied local or remote host. It does not perform local `ensure` and does not own that host's lifecycle. |
+| `ai48code` | Discover and health-check the registered local daemon. If absent/stale, launch the same `serve` implementation as a detached service; then attach a TUI. |
+| `ai48code serve [options]` | Run the machine daemon explicitly, headless and in the foreground. Register it for local discovery. `Ctrl-C` performs graceful shutdown and removes its registration. Useful for VPS, service managers, logs, and debugging. |
+| `ai48code stop` | Discover the registered **local** daemon, verify its identity, request authenticated graceful shutdown, wait, then safely escalate if necessary. Remove stale registration. |
+| `ai48code attach <url>` | Attach a TUI to the exact supplied local or remote host. It does not perform local `ensure` and does not own that host's lifecycle. |
 
-Only one machine daemon may own the normal local registration. If `crabcode serve` finds a healthy registered daemon, it exits with an actionable “already running” message instead of starting a competing core. A separately configured development/test instance must use an isolated state directory and explicit port.
+Only one machine daemon may own the normal local registration. If `ai48code serve` finds a healthy registered daemon, it exits with an actionable “already running” message instead of starting a competing core. A separately configured development/test instance must use an isolated state directory and explicit port.
 
-`crabcode stop` means **stop the local backend**, not cancel the active turn. Turn cancellation remains a session-scoped UI/API action. V1 intentionally does not provide `crabcode stop <remote-url>`; remote daemon shutdown requires access on that host.
+`ai48code stop` means **stop the local backend**, not cancel the active turn. Turn cancellation remains a session-scoped UI/API action. V1 intentionally does not provide `ai48code stop <remote-url>`; remote daemon shutdown requires access on that host.
 
 ---
 
@@ -113,7 +113,7 @@ Stop:              drop remote bind / revoke pair
 
 Defaults: reuse current `serve` bind/pair behavior; document Tailscale / private net; no public-internet goal.
 
-Re-exec path for in-TUI `/remote` is **removed**. Headless `crabcode serve` remains for hosts without a TUI.
+Re-exec path for in-TUI `/remote` is **removed**. Headless `ai48code serve` remains for hosts without a TUI.
 
 ---
 
@@ -130,7 +130,7 @@ Re-exec path for in-TUI `/remote` is **removed**. Headless `crabcode serve` rema
 | Failures              | Fail closed + clear error; no half-live remote        |
 | Quit TUI              | Detach; no special confirm; daemon stays alive         |
 | Daemon scope          | One per local user/machine; owns all workspaces        |
-| Daemon lifetime       | Stays alive until `crabcode stop`, shutdown, or crash  |
+| Daemon lifetime       | Stays alive until `ai48code stop`, shutdown, or crash  |
 | Client views          | Independent navigation/drafts; shared runtime/actions  |
 
 ---
@@ -162,7 +162,7 @@ client (re)connect
 | `tokio::sync::broadcast` alone  | Insufficient (no late join / resume)                                     |
 | Redis / Valkey / Docker         | **Out of scope** for local daemon; only if multi-host cloud later        |
 
-**Do not** ship Redis for laptop `crabcode`. One writer, N local/network readers — a small seq log is enough.
+**Do not** ship Redis for laptop `ai48code`. One writer, N local/network readers — a small seq log is enough.
 
 This is what makes “backend for any frontend” real: TUI, browser, phone, future IDE all tail the same log.
 
@@ -175,9 +175,9 @@ Every client is the same class of thing:
 | Client                  | Transport                                    | Notes                  |
 | ----------------------- | -------------------------------------------- | ---------------------- |
 | Default TUI             | HTTP(+SSE/WS) to local daemon after `ensure` | Not “App owns runtime” |
-| `crabcode attach <url>` | Same protocol to remote/local URL            |                        |
+| `ai48code attach <url>` | Same protocol to remote/local URL            |                        |
 | Phone / browser         | Same API; only if remote bind + pair         |                        |
-| `crabcode -p --attach`  | Non-interactive client of same API           | Later polish           |
+| `ai48code -p --attach`  | Non-interactive client of same API           | Later polish           |
 
 **Avoid:** TUI mutating core via free `App` fields while HTTP uses another path.  
 **Prefer:** one command/event protocol; TUI is a rich client of it (may use efficient local transport, but same semantics as HTTP).
@@ -213,29 +213,29 @@ Service.stop()      → stop registered instance
 Service.headers()   → auth for client
 ```
 
-Registration: small file under state dir (e.g. XDG state `crabcode/service.json`) with URL, PID, version/protocol version, and local client credential. Because the daemon is machine-wide, discovery is not keyed by workspace.
+Registration: small file under state dir (e.g. XDG state `ai48code/service.json`) with URL, PID, version/protocol version, and local client credential. Because the daemon is machine-wide, discovery is not keyed by workspace.
 
-**Scope (locked): one daemon per local user/machine.** It manages multiple workspace roots and all sessions visible on the host. Starting `crabcode` in a directory attaches to that daemon and opens/selects that workspace **for the new client only**; it does not navigate other attached clients.
+**Scope (locked): one daemon per local user/machine.** It manages multiple workspace roots and all sessions visible on the host. Starting `ai48code` in a directory attaches to that daemon and opens/selects that workspace **for the new client only**; it does not navigate other attached clients.
 
 Startup UX:
 
 ```text
 # first run in project
-$ crabcode
+$ ai48code
 # starts daemon on 127.0.0.1:…. attaches TUI
 
 # second terminal / second TUI
-$ crabcode
+$ ai48code
 # discovers same daemon, second attach
 
 # headless host
-$ crabcode serve
+$ ai48code serve
 
 # explicit local service shutdown
-$ crabcode stop
+$ ai48code stop
 ```
 
-`crabcode stop` discovers the registered local daemon, requests authenticated graceful shutdown, waits for exit, and removes stale registration state. Its implementation uses the internal `Service.stop()` lifecycle API. It does not mean “stop the active agent turn”; turn cancellation remains a session command/UI action.
+`ai48code stop` discovers the registered local daemon, requests authenticated graceful shutdown, waits for exit, and removes stale registration state. Its implementation uses the internal `Service.stop()` lifecycle API. It does not mean “stop the active agent turn”; turn cancellation remains a session command/UI action.
 
 ---
 
@@ -256,7 +256,7 @@ $ crabcode stop
 - Public internet exposure as a supported mode
 - Redis/NATS/Kafka stream backend
 - Docker required for local use
-- Full cloud multi-tenant crabcode
+- Full cloud multi-tenant ai48code
 - Per-workspace daemon isolation (the v1 service is machine-wide)
 - Idle/last-client auto-shutdown (v1 stays up until explicit stop)
 
@@ -271,7 +271,7 @@ Prove on a branch:
 1. Minimal machine-wide daemon process + registration file + `ensure`.
 2. TUI attaches over local HTTP (even if API is tiny: health + one session list).
 3. Kill TUI; daemon still up; re-attach.
-4. `crabcode stop` gracefully stops it and cleans registration.
+4. `ai48code stop` gracefully stops it and cleans registration.
 
 **Exit:** confidence on process model before large extract.
 
@@ -280,16 +280,16 @@ Prove on a branch:
 1. Extract agent/session runtime out of `App` into shared core types.
 2. Replace single-consumer stream drain with **session event log + multi-subscriber**.
 3. TUI consumes via client API (local HTTP or in-process shim with **same** semantics — prefer real HTTP early to avoid a second extract).
-4. `crabcode serve` becomes “run daemon in foreground” (or `--service` background) on that core.
+4. `ai48code serve` becomes “run daemon in foreground” (or `--service` background) on that core.
 
 **Exit:** single TUI user cannot tell (behavior parity); streams are multi-subscriber-ready.
 
 ### Phase 2 — Default ensure + attach
 
-1. `crabcode` → `ensure` + attach (OpenCode-like).
+1. `ai48code` → `ensure` + attach (OpenCode-like).
 2. Remove “TUI process owns the only runtime.”
 3. Second attach works (second terminal).
-4. Quit TUI = detach; daemon remains until `crabcode stop`.
+4. Quit TUI = detach; daemon remains until `ai48code stop`.
 5. Separate client navigation from shared runtime state; different attached TUIs may view different sessions.
 
 **Exit:** every normal run is already the backend.
@@ -332,7 +332,7 @@ Do not layer multi-client on top of exclusive `mpsc` without an event log.
 | Ensure/attach     | Two TUIs can attach to the one machine daemon and view different sessions    |
 | Multi-workspace   | One daemon exposes all host workspaces/sessions without global navigation    |
 | Detach            | Quit TUI does not kill the daemon or an in-flight agent                       |
-| Explicit stop     | `crabcode stop` shuts down daemon/runs and cleans registration                |
+| Explicit stop     | `ai48code stop` shuts down daemon/runs and cleans registration                |
 | Mid-stream remote | `/remote` during generation; phone sees live turn                            |
 | Resume            | Client reconnect with `after=seq` does not lose the turn                     |
 | No Redis          | Local default has zero extra system services                                 |
@@ -357,12 +357,12 @@ Do not layer multi-client on top of exclusive `mpsc` without an event log.
 
 - **Ship option 4 now** — skip option 2 as a product milestone.
 - **`/remote` = publish** — bind LAN/pair; not start brain.
-- **`crabcode` = ensure + attach** — always backend-shaped.
+- **`ai48code` = ensure + attach** — always backend-shaped.
 - **Event log, not Redis** — seq + multi-subscriber; SQLite optional durability.
 - **TUI is a client** — same semantic protocol as phone/browser.
 - **Cafe UX decisions** — carry over from `INPROCESS_REMOTE_CAFE.md` grill.
 - **Machine-wide scope** — one daemon per local user, all workspaces/sessions.
-- **Explicit lifetime** — no idle exit; `crabcode stop` ends the service.
+- **Explicit lifetime** — no idle exit; `ai48code stop` ends the service.
 - **Independent views** — shared runtime/actions, client-local navigation and drafts.
 
 ---

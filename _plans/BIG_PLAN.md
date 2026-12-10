@@ -1,8 +1,8 @@
-# Crabcode - Rust AI CLI Coding Agent
+# ai48code - Rust AI CLI Coding Agent
 
 ## Overview
 
-Crabcode is a Rust-based AI coding CLI tool inspired by [anomalyco/opencode](https://github.com/anomalyco/opencode). It provides a terminal UI (TUI) for interacting with AI coding agents, featuring auto-suggestions, multiple model support, agent switching, and streaming chat interface.
+ai48code is a Rust-based AI coding CLI tool inspired by [anomalyco/opencode](https://github.com/anomalyco/opencode). It provides a terminal UI (TUI) for interacting with AI coding agents, featuring auto-suggestions, multiple model support, agent switching, and streaming chat interface.
 
 ## MVP Scope
 
@@ -21,7 +21,7 @@ The MVP focuses on core features with minimal complexity:
 ## Tech Stack
 
 ### Key Design Decision
-**AI Abstraction Strategy**: crabcode uses [lazy-hq/aisdk](https://github.com/lazy-hq/aisdk) as the primary AI abstraction layer. This provides:
+**AI Abstraction Strategy**: ai48code uses [lazy-hq/aisdk](https://github.com/lazy-hq/aisdk) as the primary AI abstraction layer. This provides:
 - Provider-agnostic LLM access (OpenAI, Anthropic, Google, Groq, etc.)
 - Built-in streaming support
 - Agent and tool system
@@ -56,7 +56,7 @@ The MVP focuses on core features with minimal complexity:
 ### Project Structure
 
 ```
-crabcode/
+ai48code/
 ├── Cargo.toml              # Dependencies
 ├── src/
 │   ├── main.rs             # Entry point
@@ -106,7 +106,7 @@ crabcode/
 │       ├── ignore.rs          # .gitignore parsing
 │       └── frecency.rs        # File usage scoring
 └── assets/
-    └── logo.txt            # ASCII logo from crabcode-logo.txt
+    └── logo.txt            # ASCII logo from ai48code-logo.txt
 ```
 
 ### Core Components
@@ -142,7 +142,7 @@ crabcode/
 - Close on Escape or when suggestion doesn't match
 
 #### 5. Status Bar (`src/ui/components/status_bar.rs`)
-- Bottom-left: `crabcode {version} | {cwd} ({branch})`
+- Bottom-left: `ai48code {version} | {cwd} ({branch})`
 - Bottom-right: Agent and Model display: `<PLAN> <nano-gpt>`
 
 ## Features
@@ -157,7 +157,7 @@ Commands are registered in a registry and triggered by typing `/`:
 | `/new` | Create new session | Optional: name |
 | `/connect` | Connect/configure model | Optional: provider, model |
 | `/models` | List available models | Optional: provider filter |
-| `/exit` | Quit crabcode | None |
+| `/exit` | Quit ai48code | None |
 
 #### Command Registry Pattern
 ```rust
@@ -362,7 +362,7 @@ pub enum StreamEvent {
 ### Status Bar
 
 #### Left Side
-Format: `crabcode v{version} | {cwd} ({branch})`
+Format: `ai48code v{version} | {cwd} ({branch})`
 
 ```rust
 pub struct StatusInfo {
@@ -444,7 +444,7 @@ Color-coded by agent:
 ## Configuration
 
 ### Config File Location
-`~/.config/crabcode/config.toml`
+`~/.config/ai48code/config.toml`
 
 ### Config Structure
 ```toml
@@ -452,7 +452,7 @@ Color-coded by agent:
 version = "0.1.0"
 
 [models]
-api_keys_dir = "~/.config/crabcode/keys/"
+api_keys_dir = "~/.config/ai48code/keys/"
 # Supported providers via aisdk: openai, anthropic, google, groq, openrouter, etc.
 
 [agent.plan]

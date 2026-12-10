@@ -51,8 +51,8 @@ The connect dialog integrates with the persistence layer defined in PERSISTENCE.
 
 ### auth.json Location
 
-- Path: `~/.local/share/crabcode/auth.json`
-- Current implementation discrepancy: `src/config.rs::ApiKeyConfig` uses `~/.config/crabcode/api_keys.json`
+- Path: `~/.local/share/ai48code/auth.json`
+- Current implementation discrepancy: `src/config.rs::ApiKeyConfig` uses `~/.config/ai48code/api_keys.json`
 - **Action needed**: Migrate to use correct auth.json location
 
 ### auth.json Format
@@ -276,7 +276,7 @@ The persistence layer already exists in `src/persistence/auth.rs` with `AuthDAO`
 1. **Add import** to connect_dialog.rs:
 
    ```rust
-   use crabcode::persistence::{AuthDAO, AuthConfig};
+   use ai48code::persistence::{AuthDAO, AuthConfig};
    ```
 
 2. **Integration with connect dialog**:
@@ -287,9 +287,9 @@ The persistence layer already exists in `src/persistence/auth.rs` with `AuthDAO`
      - Close API key input and return to connect dialog
 
 3. **Optional: Migration from old ApiKeyConfig**:
-   - If existing users have `~/.config/crabcode/api_keys.json`:
+   - If existing users have `~/.config/ai48code/api_keys.json`:
      - On startup, check if old file exists
-     - Migrate keys to new `~/.local/share/crabcode/auth.json`
+     - Migrate keys to new `~/.local/share/ai48code/auth.json`
      - Optionally backup old file
 
 ## File Structure
@@ -324,7 +324,7 @@ src/
 Use existing `persistence::AuthDAO` and `AuthConfig` instead of creating new structures because:
 
 - Persistence layer already implemented per PERSISTENCE.md specification
-- Uses correct file location: `~/.local/share/crabcode/auth.json`
+- Uses correct file location: `~/.local/share/ai48code/auth.json`
 - Supports both API key and OAuth authentication via AuthConfig enum
 - Better separation of concerns (credentials vs config)
 - Existing `AuthDAO` provides `set_provider()`, `get_api_key()`, `remove_provider()` methods

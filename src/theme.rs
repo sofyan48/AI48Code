@@ -4,12 +4,11 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-/// Maps theme IDs from before the AI48Code rebrand to their current names so
-/// configs and saved preferences that still say `crabcode-orange` or
-/// `ai48code-orange` keep working.
+/// Maps retired theme IDs to their current names so configs and saved
+/// preferences that still say `ai48code-orange` keep working.
 pub fn canonical_theme_id(id: &str) -> &str {
     match id {
-        "crabcode-orange" | "ai48code-orange" => "ai48code-fuchsia",
+        "ai48code-orange" => "ai48code-fuchsia",
         other => other,
     }
 }
@@ -917,10 +916,6 @@ mod tests {
 
     #[test]
     fn legacy_theme_ids_map_to_fuchsia_default() {
-        assert_eq!(
-            super::canonical_theme_id("crabcode-orange"),
-            "ai48code-fuchsia"
-        );
         assert_eq!(
             super::canonical_theme_id("ai48code-orange"),
             "ai48code-fuchsia"

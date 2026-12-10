@@ -102,7 +102,7 @@ pub(crate) fn inject_session_headers(headers: &mut HashMap<String, String>, sess
     if !headers.keys().any(|k| k.eq_ignore_ascii_case("User-Agent")) {
         headers.insert(
             "User-Agent".to_string(),
-            format!("crabcode/{}", env!("CARGO_PKG_VERSION")),
+            format!("ai48code/{}", env!("CARGO_PKG_VERSION")),
         );
     }
 }
@@ -150,7 +150,7 @@ mod tests {
         );
         assert_eq!(
             headers.get("User-Agent").map(String::as_str),
-            Some(concat!("crabcode/", env!("CARGO_PKG_VERSION")))
+            Some(concat!("ai48code/", env!("CARGO_PKG_VERSION")))
         );
     }
 

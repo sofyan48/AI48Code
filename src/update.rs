@@ -18,7 +18,7 @@ pub const UPDATE_CACHE_TTL_SECS: u64 = 24 * 60 * 60;
 const UPDATE_CACHE_FILE: &str = "update_check.json";
 const FETCH_TIMEOUT_SECS: &str = "10";
 
-/// Always disabled for AI48Code: the update feed points at upstream crabcode
+/// Always disabled for AI48Code: the update feed points at upstream ai48code
 /// releases, which this fork does not publish. `AI48CODE_NO_UPDATE_CHECK` is
 /// still honored for compatibility but no longer required.
 pub fn update_check_disabled() -> bool {

@@ -4,7 +4,7 @@
 
 ## Overview
 
-Refactor crabcode to follow iconmate's architecture pattern with proper view isolation and minimal app state management.
+Refactor ai48code to follow iconmate's architecture pattern with proper view isolation and minimal app state management.
 
 ## New Folder Structure
 

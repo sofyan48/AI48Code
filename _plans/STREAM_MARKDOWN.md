@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document outlines the plan for adding **efficient** markdown rendering to AI responses in crabcode. The AI responses come in as streaming text chunks and need to be rendered with proper markdown formatting while maintaining 60fps UI performance.
+This document outlines the plan for adding **efficient** markdown rendering to AI responses in ai48code. The AI responses come in as streaming text chunks and need to be rendered with proper markdown formatting while maintaining 60fps UI performance.
 
 ## Performance Requirements
 

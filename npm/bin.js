@@ -5,7 +5,7 @@ const path = require("path");
 const fs = require("fs");
 const { install } = require("./install");
 
-const binaryName = process.platform === "win32" ? "crabcode.exe" : "crabcode";
+const binaryName = process.platform === "win32" ? "ai48code.exe" : "ai48code";
 const binaryPath = path.join(__dirname, "bin", binaryName);
 
 async function ensureBinary() {
@@ -13,7 +13,7 @@ async function ensureBinary() {
     return;
   }
 
-  console.error("crabcode binary not found. Attempting download...");
+  console.error("ai48code binary not found. Attempting download...");
 
   try {
     await install();
@@ -22,7 +22,7 @@ async function ensureBinary() {
   }
 
   if (!fs.existsSync(binaryPath)) {
-    console.error("❌ crabcode binary still missing after download.");
+    console.error("❌ ai48code binary still missing after download.");
     process.exit(1);
   }
 }
@@ -33,7 +33,7 @@ async function run() {
   const child = spawn(binaryPath, process.argv.slice(2), { stdio: "inherit" });
 
   child.on("error", (err) => {
-    console.error("❌ Failed to start crabcode:", err.message);
+    console.error("❌ Failed to start ai48code:", err.message);
     process.exit(1);
   });
 

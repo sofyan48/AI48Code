@@ -1,14 +1,14 @@
 - [x] VERY VERY far future. Rearchitect - multi-workspace, just like the codex desktop app.
 
   - Since it's a terminal, we have a special case to make it run even when closed, or when there are multiple instances of the program running. They have the same sort of "streaming" state. I will elaborate.
-  - Mutli-workspace feature is essentially having multiple "chat sessions" running. Currently.. Every run of `crabcode` is its own isolated session.
-  - We want to change that by making `crabcode` a multi-workspace agentic TUI by default, just like the codex desktop app, superconductor, etc. But simpler because the idea is literally just like a chat app on the web. Wherein, I want to be able to check the "sessions" in the sidebar, create new chats in the same tab (in this case a tab is a run of `crabcode`).
+  - Mutli-workspace feature is essentially having multiple "chat sessions" running. Currently.. Every run of `ai48code` is its own isolated session.
+  - We want to change that by making `ai48code` a multi-workspace agentic TUI by default, just like the codex desktop app, superconductor, etc. But simpler because the idea is literally just like a chat app on the web. Wherein, I want to be able to check the "sessions" in the sidebar, create new chats in the same tab (in this case a tab is a run of `ai48code`).
   - So we can model this off of existing chat apps I've made (INSERT REFERENCE HERE)
   - Because we can create multiple sessions, we can swap between them because each chat session will now be isolated with their own state. No worktrees for now because that's complicated.
   - Since they each have their own state, that means the streaming will have their own states and when I do `/sessions` I can clearly see what's currently streaming and already done. We want to indicate "streaming" with the same icon claude uses (I had a very nice working example here /Users/carlo/Desktop/Projects/lazygitrs
     )
   - Because we want this isolated state. Make sure that in the UI, I can switch session focus just easily and it won't affect the rendering. Each session I go to stream seamlessly. I can show you my existing architecture for this for webapps, it's very seamless. (INSERT REFERENCE HERE)
-  - Also the idea is, we can run create multiple "sessions" in the same run of `crabcode`. And we can even open multiple `crabcode` runs in the terminal, and it'll still have the same states for "streaming" when I check the other sessions with `/session`.
+  - Also the idea is, we can run create multiple "sessions" in the same run of `ai48code`. And we can even open multiple `ai48code` runs in the terminal, and it'll still have the same states for "streaming" when I check the other sessions with `/session`.
   - /sessions can switch between running sessions. Show a loading (use claude code loading animation), for loading sessions. Group by folders, not by Today, etc. Move the /sessions dialog to the "left". Run as a process? Allow for interruption as well. Maybe via a `/` command or a `ctrl-x` shortcut.
 
 - [x] Just like opencode. I want to see the `94.4.k (9%) ∙ $0.39` detail just next to the helpful tips under the input box. Use the same data sources.
@@ -36,7 +36,7 @@
 
 - [x] Remote UI: Omit the line-number gutter from compact tool-call output beneath “Thinking”. Tool calls such as Read currently show labels like `2841| something: {`; because this is a small, minor UI element, show only the content without the line number or `|` gutter.
 
-- [x] Remote UI: On app refresh, show an empty, non-interactive shell while the app is loading instead of briefly rendering an empty Crabcode state with the “Project” heading and an unusable user input. Do not show placeholder content or the logo during this loading state for now, so it is clear the app is not ready for interaction yet.
+- [x] Remote UI: On app refresh, show an empty, non-interactive shell while the app is loading instead of briefly rendering an empty ai48code state with the “Project” heading and an unusable user input. Do not show placeholder content or the logo during this loading state for now, so it is clear the app is not ready for interaction yet.
 
 - [x] Remote UI: Improve the web diff viewer by using [Diffs](https://diffs.com/).
 
@@ -91,7 +91,7 @@
 
 - [x] Remote usage. Also talk about how to use for remote usages in the docs later. I can imagine multiple usecases. But this stands out in particular:
 
-  - Remotely accessing crabcode on VPS / another device.
+  - Remotely accessing ai48code on VPS / another device.
     - via another PC.
     - via phone.
   - More questions from me:
@@ -110,7 +110,7 @@
 - [x] Benchmark script to test performance against opencode + codex in comparison. As cheaply as possible. Using the same models. It doesn't need to be a state-of-the-art benchmark. It just needs to test a couple of usual things i.e. small stuff, see if the agent is at least just as capable, because what we're chasing is kinda exactly just the same as codex/opencode, not better. The "better" will be in the UX, it will have the better UX changes I want. So I will want to also explicitly say it's a make-shift benchmark. I want the benchmark to output:
 
   - [x] Cost to test - this is just my personal add
-  - [x] Idk what metric usually is used, to define "better". - the goal is crabcode will have the same score as the others.
+  - [x] Idk what metric usually is used, to define "better". - the goal is ai48code will have the same score as the others.
 
 - [x] Paste compaction i.e. [Pasted Content 1865 chars]
 
@@ -160,7 +160,7 @@ Replaced at line 239
 
 - [x] Proper textwrapping of input for the input chatbox. I can paste a long string (that doesnt compact), or type a long sentence, and it won't wrap to the next line. It just has horizontal scrolling. I dont want horizontal scrolling.
 
-- [x] Codex's "update plan" tool sometimes has a weird premble before the actual checklist shows... Is this relevant for crabcode? Should we update our tool? Can we do it too?
+- [x] Codex's "update plan" tool sometimes has a weird premble before the actual checklist shows... Is this relevant for ai48code? Should we update our tool? Can we do it too?
 
 - [x] ~Pressing 'enter' while focusing on a grouplabel header for a "workspace". Make it show a dropdown on the right
 
@@ -279,7 +279,7 @@ For the /connect dialog it's a little unique. Let's keep it. Before this, I want
   - [x] brave - ⚠️ not tested, assumed
   - imo, codex had the best, but idk how to replicate that, they have their own internal.
 
-- [x] I run two instances of crabcode (in the terminal), I change the thinking effort of the model, it affects all instances. Idk how they all cross communicate but that's both cool and weird. I do want to isolate the model use per instance tho. esp if 1 is running something different, I wouldnt want to change it. But if I change the model, it's fine.
+- [x] I run two instances of ai48code (in the terminal), I change the thinking effort of the model, it affects all instances. Idk how they all cross communicate but that's both cool and weird. I do want to isolate the model use per instance tho. esp if 1 is running something different, I wouldnt want to change it. But if I change the model, it's fine.
 
 - [x] In the desktop notifications, we say Response complete, can we also mention the name of the workspace.
 
@@ -320,7 +320,7 @@ For the /connect dialog it's a little unique. Let's keep it. Before this, I want
 
 - [x] Bug in chat input. I click a character or anywhere in the input once... Then press up or down (not left or right, no bugs here). It kinda looks like I'm selecting the text where my cursor goes using up and down.
 
-- [ ] Workspaces. Make sure to open the root, when opening crabcode?? maybe
+- [ ] Workspaces. Make sure to open the root, when opening ai48code?? maybe
 
 - [x] I wanna see the loading all the time, no matter how shrunken the width of the terminal is.
 
@@ -360,7 +360,7 @@ I think this is how the TUI works already anyway right?
 
 - [x] In remote client, can we remove the "left" spacing within the "Thought Process" accoridon's content. For example the ✔︎ and 🔍 blocks are wayy to spaced to the right, Maybe we can just make it the same padding-left /margin-left as the thoguht process. So that even the subblocks inside of stuff like "Read" or "Updated" look just fine and not too spaced.
 
-- [x] Sometimes, apply_patch fails because it has no "context". First, I don't know what "context" means in this context. Also it might be related that sometimes, I find that crabcode sometimes just makes changes even after I touched it personally just for small tweaks. And tends to replace what I changed. Tends to happen if it touched that file before and is confident it can edit ti again.
+- [x] Sometimes, apply_patch fails because it has no "context". First, I don't know what "context" means in this context. Also it might be related that sometimes, I find that ai48code sometimes just makes changes even after I touched it personally just for small tweaks. And tends to replace what I changed. Tends to happen if it touched that file before and is confident it can edit ti again.
       Execution error: Not found: Could not apply patch hunk: context was not found
 
 - [x] In remote client... Quick change i want to request for the when the chat input is empty. I want to not see the "Stop" button, but see the send button. And it should queue it.
@@ -469,7 +469,7 @@ I think this is how the TUI works already anyway right?
 
 - [ ] opencode v2-like
 
-  - [ ] apis for `crabcode session list` or something. So agents can just use the cli instead of checking the .db on its own.
+  - [ ] apis for `ai48code session list` or something. So agents can just use the cli instead of checking the .db on its own.
   - [ ] Create sessions for you, and read sessions, etc.
   - [ ] toolsearch and codemode built-in https://x.com/thdxr/status/2085865399195779308 saves a lot of tokens
 
@@ -486,8 +486,8 @@ I think this is how the TUI works already anyway right?
   - [x] Replace `crate::emit_log!` in providers with a neutral story (`tracing`, optional log callback, or host-injected hook) — **7 → ~8**
   - [x] Drop `crate::aisdk::...` paths in `mod.rs` / re-exports so the tree is valid as a crate root — **~8 → ~8.5**
   - [x] Audit absolute `crate::chunk` / `crate::retry` / etc. under extract (tree becomes crate root, not a submodule) — bundled with previous
-  - [x] Rename product-leaky debug artifacts (e.g. `/tmp/crabcode_sse_debug.log` in compatible provider) or feature-gate them — **~8.5 → ~8.7**
-  - [x] Strip or move crabcode-flavored comments/tests (subagent / OpenCode / Grok Build history) out of the SDK tree — **~8.7 → ~9**
+  - [x] Rename product-leaky debug artifacts (e.g. `/tmp/ai48code_sse_debug.log` in compatible provider) or feature-gate them — **~8.5 → ~8.7**
+  - [x] Strip or move ai48code-flavored comments/tests (subagent / OpenCode / Grok Build history) out of the SDK tree — **~8.7 → ~9**
 
 - [x] More accurate token spend? It doesn't really think about how many loops, it's just an estimate. Is opencode more accurate or also just an estimation
 - [x] compacting context but when done, it doesnt show the 'Context compacted (56.1K -> 19.2K, saved 66%)' message part in the UI scrollable part.. Only see it after I close and open. (fixed: soft-compaction marker is mid-history; after /compact we now scroll+highlight the marker live)
@@ -511,7 +511,7 @@ I think this is how the TUI works already anyway right?
 
 - [x] Hosted search
 
-- [ ] Asking crabcode to run some tui like `lazygitrs` is causing it to crash the agent.
+- [ ] Asking ai48code to run some tui like `lazygitrs` is causing it to crash the agent.
 
 - [ ] Extra padding in non compact mode. Or idk. controllable in tui? field? Right now it's close to the edge and it only looks good in some terminals.
 
@@ -527,7 +527,7 @@ I think this is how the TUI works already anyway right?
 
 - [x] dialog backdrop
 
-- [ ] the prompt history cycler has some bugs, sometimes when crabcode crashes, I press `up` and it actually rewinded to the oldest prompt i had???
+- [ ] the prompt history cycler has some bugs, sometimes when ai48code crashes, I press `up` and it actually rewinded to the oldest prompt i had???
 
 - [x] For errors, when stuff is toasted, let me click the toast so I can copy the whole thing to clipboard.
 

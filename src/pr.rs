@@ -668,7 +668,7 @@ mod tests {
                 "headRepositoryOwner": { "login": "contributor" },
                 "isCrossRepository": true,
                 "headRefName": "feat/pr-command",
-                "url": "https://github.com/acme/crabcode/pull/50"
+                "url": "https://github.com/acme/ai48code/pull/50"
             }"#,
         )
         .unwrap();
@@ -679,7 +679,7 @@ mod tests {
         assert_eq!(info.head_ref_name.as_deref(), Some("feat/pr-command"));
         assert_eq!(
             info.url.as_deref(),
-            Some("https://github.com/acme/crabcode/pull/50")
+            Some("https://github.com/acme/ai48code/pull/50")
         );
     }
 }

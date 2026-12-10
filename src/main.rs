@@ -11,7 +11,6 @@ mod completion;
 mod config;
 mod herdr;
 mod jobs;
-mod legacy_migration;
 mod llm;
 mod logging;
 mod maintenance;
@@ -91,7 +90,6 @@ use std::process::Command as ProcessCommand;
 use std::sync::Mutex;
 use std::time::Duration;
 
-const POST_CLOSE_LOGO: &str = include_str!("../ai48code-logo.txt");
 const ANSI_RESET: &str = "\x1b[0m";
 const ANSI_DIM: &str = "\x1b[2m";
 const EVENT_DRAIN_LIMIT: usize = 256;
@@ -318,30 +316,15 @@ fn ansi_fg(color: Color) -> String {
     }
 }
 
-fn push_styled_line(msg: &mut String, line: &str, style: &str) {
-    msg.push_str(style);
-    msg.push_str(line);
-    msg.push_str(ANSI_RESET);
-    msg.push('\n');
-}
-
 fn format_post_close_message(
     info: Option<&PostCloseInfo>,
     colors: &crate::theme::ThemeColors,
 ) -> String {
     let mut msg = String::new();
-    let logo_primary = ansi_fg(colors.primary);
-    let logo_bottom = ansi_fg(crate::theme::darken_color(colors.primary, 0.7));
     let label_color = ansi_fg(colors.text_weak);
     let value_color = ansi_fg(colors.text);
 
-    for (i, line) in POST_CLOSE_LOGO.lines().enumerate() {
-        let logo_color = if i == 2 { &logo_bottom } else { &logo_primary };
-        push_styled_line(&mut msg, line, logo_color);
-    }
-
     if let Some(info) = info {
-        msg.push('\n');
         msg.push_str(&format!(
             "  {dim}{label_color}{:<10}{reset}{value_color}{}{reset}\n",
             "Session",
@@ -1066,8 +1049,6 @@ async fn main() -> Result<()> {
     crate::aisdk::log::set_logger(|msg| {
         let _ = crate::logging::log(msg);
     });
-    // Move pre-rebrand `crabcode` config/state dirs before anything reads them.
-    crate::legacy_migration::run_startup_migration();
 
     if args.test_notification {
         send_test_notification()?;
@@ -2061,6 +2042,9 @@ async fn run_event_loop(
         if app.poll_file_tree() {
             needs_redraw = true;
         }
+        // Keeps this instance's streaming sessions marked alive so another
+        // ai48code process sharing the history DB does not interrupt them.
+        app.session_manager.heartbeat_if_due();
         app.update_animations();
         app.update_terminal_title_signal();
         // Toast expiry also needs exactly one redraw: without it the last

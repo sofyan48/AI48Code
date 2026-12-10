@@ -54,7 +54,7 @@ pub fn now_unix_ms() -> i64 {
 
 pub fn build_user_agent() -> String {
     format!(
-        "crabcode/{} ({} {}; {})",
+        "ai48code/{} ({} {}; {})",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,

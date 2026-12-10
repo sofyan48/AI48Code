@@ -2,7 +2,7 @@
 
 ## Goal
 
-Make `crabcode` work more like a multi-chat agent TUI by default. A terminal run of `crabcode` should behave like a client tab into a shared set of sessions, not like an isolated one-off process.
+Make `ai48code` work more like a multi-chat agent TUI by default. A terminal run of `ai48code` should behave like a client tab into a shared set of sessions, not like an isolated one-off process.
 
 The important shift is this:
 
@@ -18,12 +18,12 @@ The user-facing name should be **multiworkspace**, following Zed's wording.
 
 ## Desired Product Shape
 
-`crabcode` should feel like a terminal-native chat app:
+`ai48code` should feel like a terminal-native chat app:
 
 - Start in the current workspace, with a current session selected or ready to create one.
 - Create multiple sessions from the same TUI run.
 - Switch sessions without breaking the active render state of either session.
-- Open multiple terminal instances of `crabcode` and see the same sessions and streaming statuses.
+- Open multiple terminal instances of `ai48code` and see the same sessions and streaming statuses.
 - Close a terminal while a generation is running, reopen later, and see the generation still running or completed.
 - Use `/sessions` as the main session switcher, with a left-side sheet/sidebar rather than a centered modal.
 - Group `/sessions` by folder/workspace, not by Today/date buckets.
@@ -40,7 +40,7 @@ The user-facing name should be **multiworkspace**, following Zed's wording.
 const SPINNER_CHARS: &[char] = &['·', '✻', '✽', '✶', '✳', '✢'];
 ```
 
-Existing `crabcode` also has `src/ui/components/wave_spinner.rs`, which is better for the chat footer. The session list probably wants the compact glyph cycle instead.
+Existing `ai48code` also has `src/ui/components/wave_spinner.rs`, which is better for the chat footer. The session list probably wants the compact glyph cycle instead.
 
 ## Current State
 
@@ -95,7 +95,7 @@ The server side is also relevant:
 - Finished assistant messages are saved on stream finish.
 - Resumable streams let another tab/client reconnect to an active conversation stream.
 
-For `crabcode`, this maps to `ClientSessionState` instances in the TUI plus a global runtime-backed stream owner. The TUI should preserve the ai-studio property that each session has its own state/context and cannot accidentally render another session's stream.
+For `ai48code`, this maps to `ClientSessionState` instances in the TUI plus a global runtime-backed stream owner. The TUI should preserve the ai-studio property that each session has its own state/context and cannot accidentally render another session's stream.
 
 ## Non-Goals For The First Version
 
@@ -180,9 +180,9 @@ The runtime owns active generations. The TUI should request work; it should not 
 
 Possible shape:
 
-- `crabcode` starts or connects to one global local runtime for the user.
+- `ai48code` starts or connects to one global local runtime for the user.
 - The runtime is app-global, not per workspace.
-- Runtime uses a Unix domain socket on Unix/macOS, likely under the crabcode state dir.
+- Runtime uses a Unix domain socket on Unix/macOS, likely under the ai48code state dir.
 - TUI clients send commands like:
   - `CreateSession`
   - `StartGeneration`
@@ -195,7 +195,7 @@ Possible shape:
 - If all clients disconnect, runtime keeps running while generations are active.
 - When idle for some timeout, runtime can exit.
 
-This can be implemented as a daemon-ish process without forcing the user to manage a service. If no runtime is found, the first `crabcode` instance starts one and attaches.
+This can be implemented as a daemon-ish process without forcing the user to manage a service. If no runtime is found, the first `ai48code` instance starts one and attaches.
 
 ### 3. Make Session State Isolated In The TUI
 
@@ -300,7 +300,7 @@ Row rendering should stay close to the current sessions dialog item style. Avoid
 Possible row format:
 
 ```text
-~/Projects/crabcode
+~/Projects/ai48code
   ✻ Fix model picker persistence
   ● Review config docs
     Update model picker
@@ -446,7 +446,7 @@ If the global runtime crashes or is intentionally stopped, all active generation
 - Sessions that finished streaming in the background show a green unread-complete marker until checked.
 - A user can start session A, switch to session B, and session A keeps streaming.
 - Returning to session A shows the stream where it is, not a reset or stale copy.
-- Another `crabcode` terminal can see the same running session.
+- Another `ai48code` terminal can see the same running session.
 - Closing the original terminal does not stop an active generation.
 - A running session can be interrupted from the active chat with `Esc`.
 - `/sessions` `Esc` closes only the panel and never stops a running session.

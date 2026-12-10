@@ -23,9 +23,9 @@ Use **AISDK** (the Vercel AI SDK for Rust) to integrate LLM streaming functional
 
 **Source:** `src/model/discovery.rs` (already implemented!)
 **Cache Location:**
-- macOS: `~/Library/Caches/crabcode/models_dev_cache.json`
-- Linux: `~/.cache/crabcode/models_dev_cache.json`
-- Test: `/tmp/crabcode_test_cache/models_dev_cache.json`
+- macOS: `~/Library/Caches/ai48code/models_dev_cache.json`
+- Linux: `~/.cache/ai48code/models_dev_cache.json`
+- Test: `/tmp/ai48code_test_cache/models_dev_cache.json`
 **TTL:** 24 hours (fetches fresh if expired)
 **Discovery API:** `https://models.dev/api.json`
 
@@ -105,7 +105,7 @@ src/
 From `src/model/discovery.rs`:
 - `Provider` struct with `id`, `name`, `api` (base URL), and `models` HashMap
 - Model IDs in `models` HashMap are fully qualified: `"zai-org/glm-4.7"`
-- Cached at: `~/Library/Caches/crabcode/models_dev_cache.json` (macOS)
+- Cached at: `~/Library/Caches/ai48code/models_dev_cache.json` (macOS)
 - TTL: 24 hours
 
 **Auth vs Discovery Match:**
@@ -1003,7 +1003,7 @@ This is perfect for our use case with nano-gpt and z.ai.
 
 ## Conclusion
 
-This plan provides a comprehensive, production-ready approach to integrating AISDK with crabcode. By leveraging AISDK's type-safe streaming support, we can achieve all success criteria with minimal custom code and maximum reliability. The architecture allows for easy addition of new providers in the future while maintaining a clean separation of concerns.
+This plan provides a comprehensive, production-ready approach to integrating AISDK with ai48code. By leveraging AISDK's type-safe streaming support, we can achieve all success criteria with minimal custom code and maximum reliability. The architecture allows for easy addition of new providers in the future while maintaining a clean separation of concerns.
 
 ✅ **All requirements clarified and documented**
 ✅ **Ready to proceed with Phase 1 implementation**
@@ -1061,4 +1061,3 @@ Streaming implementation is complete. The app now:
 - [ ] Verify streaming works end-to-end
 - [ ] Add error handling for API failures
 - [ ] Maybe add token usage tracking (future enhancement)
-

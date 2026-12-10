@@ -1065,7 +1065,7 @@ mod tests {
         parent
             .openai_options
             .additional_headers
-            .insert("originator".to_string(), "crabcode".to_string());
+            .insert("originator".to_string(), "ai48code".to_string());
 
         let session = tokio_test::block_on(resolve_subagent_session(&agent, parent, None))
             .expect("resolved session");
@@ -1084,7 +1084,7 @@ mod tests {
         );
         assert_eq!(
             session.openai_options.additional_headers.get("originator"),
-            Some(&"crabcode".to_string())
+            Some(&"ai48code".to_string())
         );
     }
 

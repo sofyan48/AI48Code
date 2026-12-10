@@ -485,7 +485,7 @@
       "description": "Replaces legacy editor entirely when valid. Default is used only if no override matches; no fallback field. Layered objects merge deeply: existing rule positions stay fixed, new rules append, and null removes inherited keys."
     }
   },
-  "$id": "https://raw.githubusercontent.com/blankeos/crabcode/main/crabcode.schema.json",
+  "$id": "https://raw.githubusercontent.com/sofyan48/ai48code/main/ai48code.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -594,7 +594,7 @@
           "additionalProperties": false,
           "properties": {
             "width": {
-              "description": "Panel width in columns, border included (20-100). Default 32.",
+              "description": "Panel width in columns, border included (20-100). Default 40.",
               "type": "integer",
               "minimum": 20,
               "maximum": 100

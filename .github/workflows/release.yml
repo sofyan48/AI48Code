@@ -307,12 +307,12 @@ jobs:
           ## Install
 
           ```sh
-          brew install blankeos/tap/crabcode # Homebrew (macOS/Linux)
-          npm install -g crabcode            # or npm
-          bun install -g crabcode            # or bun
-          cargo binstall crabcode            # or cargo-binstall (prebuilt binary, faster)
-          cargo install crabcode             # or cargo (build from source)
-          curl -sSL https://raw.githubusercontent.com/Blankeos/crabcode/main/install.sh | sh # or linux/macos (via curl)
+          brew install sofyan48/tap/ai48code # Homebrew (macOS/Linux)
+          npm install -g ai48code            # or npm
+          bun install -g ai48code            # or bun
+          cargo binstall ai48code            # or cargo-binstall (prebuilt binary, faster)
+          cargo install ai48code             # or cargo (build from source)
+          curl -sSL https://raw.githubusercontent.com/sofyan48/ai48code/main/install.sh | sh # or linux/macos (via curl)
           ```
 
           ---
@@ -337,7 +337,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PLAN: ${{ needs.plan.outputs.val }}
-      TAP_REPO: "blankeos/homebrew-tap"
+      TAP_REPO: "sofyan48/homebrew-tap"
       TAP_BRANCH: "main"
       GITHUB_USER: "axo bot"
       GITHUB_EMAIL: "admin+bot@axo.dev"

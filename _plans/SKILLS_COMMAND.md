@@ -12,8 +12,8 @@ Skills are discovered from the following locations (in order, matching OpenCode 
 
 - `~/.config/opencode/skills/*/SKILL.md`
 - `~/.config/opencode/skill/*/SKILL.md`
-- `~/.config/crabcode/skills/*/SKILL.md`
-- `~/.config/crabcode/skill/*/SKILL.md`
+- `~/.config/ai48code/skills/*/SKILL.md`
+- `~/.config/ai48code/skill/*/SKILL.md`
 - `~/.claude/skills/*/SKILL.md` (Claude Code compat)
 - `~/.agents/skills/*/SKILL.md` (Claude Code compat)
 
@@ -21,8 +21,8 @@ Skills are discovered from the following locations (in order, matching OpenCode 
 
 - `.opencode/skills/*/SKILL.md`
 - `.opencode/skill/*/SKILL.md`
-- `.crabcode/skills/*/SKILL.md`
-- `.crabcode/skill/*/SKILL.md`
+- `.ai48code/skills/*/SKILL.md`
+- `.ai48code/skill/*/SKILL.md`
 - `.claude/skills/*/SKILL.md` (at each ancestor directory)
 - `.agents/skills/*/SKILL.md` (at each ancestor directory)
 

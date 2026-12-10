@@ -1,6 +1,6 @@
 # Configuration Feature Plan
 
-Goal: Add a layered configuration system for Crabcode that is (1) compatible with OpenCode configs, (2) supports both global + per-project config, and (3) can be extended incrementally. For the first implementation pass, only `theme`, `sounds`, and `model` are functional. `sounds.<event>.notify` extends `sounds` with native desktop notifications (default off per event); other supported keys are parsed/merged but treated as unimplemented.
+Goal: Add a layered configuration system for ai48code that is (1) compatible with OpenCode configs, (2) supports both global + per-project config, and (3) can be extended incrementally. For the first implementation pass, only `theme`, `sounds`, and `model` are functional. `sounds.<event>.notify` extends `sounds` with native desktop notifications (default off per event); other supported keys are parsed/merged but treated as unimplemented.
 
 ## Non-Goals (Initial Scope)
 
@@ -12,9 +12,9 @@ Goal: Add a layered configuration system for Crabcode that is (1) compatible wit
 We load up to four JSON/JSONC files and deep-merge them with increasing priority:
 
 1. OpenCode global (lowest priority)
-2. Crabcode global
+2. ai48code global
 3. OpenCode local
-4. Crabcode local (highest priority)
+4. ai48code local (highest priority)
 
 This is the inverse of how we describe merge application (base -> overrides). In code, we typically load in base-first order and apply overrides after.
 
@@ -25,7 +25,7 @@ Global config can live in either the app directory (preferred) or directly under
 Notes:
 
 - Prefer the XDG path resolution: use `$XDG_CONFIG_HOME` if set, else `~/.config`.
-- Each layer (OpenCode global, Crabcode global) must resolve to at most one file. If multiple candidates exist for the same layer, Crabcode errors and tells the user to keep only one.
+- Each layer (OpenCode global, ai48code global) must resolve to at most one file. If multiple candidates exist for the same layer, ai48code errors and tells the user to keep only one.
 
 OpenCode global candidates (zero or one must exist):
 
@@ -34,18 +34,18 @@ OpenCode global candidates (zero or one must exist):
 - `$XDG_CONFIG_HOME/opencode.jsonc`
 - `$XDG_CONFIG_HOME/opencode.json`
 
-Crabcode global candidates (zero or one must exist):
+ai48code global candidates (zero or one must exist):
 
-- `$XDG_CONFIG_HOME/crabcode/crabcode.jsonc`
-- `$XDG_CONFIG_HOME/crabcode/crabcode.json`
-- `$XDG_CONFIG_HOME/crabcode.jsonc`
-- `$XDG_CONFIG_HOME/crabcode.json`
+- `$XDG_CONFIG_HOME/ai48code/ai48code.jsonc`
+- `$XDG_CONFIG_HOME/ai48code/ai48code.json`
+- `$XDG_CONFIG_HOME/ai48code.jsonc`
+- `$XDG_CONFIG_HOME/ai48code.json`
 
 ### Local (Per-Project) Files
 
 We treat “local” as “nearest project root” (see discovery algorithm below).
 
-As with global configs, each layer (OpenCode local, Crabcode local) must resolve to at most one file; multiple candidates for the same layer is an error.
+As with global configs, each layer (OpenCode local, ai48code local) must resolve to at most one file; multiple candidates for the same layer is an error.
 
 OpenCode local candidates (zero or one must exist):
 
@@ -54,19 +54,19 @@ OpenCode local candidates (zero or one must exist):
 - `<project-root>/opencode.jsonc`
 - `<project-root>/opencode.json`
 
-Crabcode local candidates (zero or one must exist):
+ai48code local candidates (zero or one must exist):
 
-- `<project-root>/.crabcode/crabcode.jsonc`
-- `<project-root>/.crabcode/crabcode.json`
-- `<project-root>/.opencode/crabcode.jsonc`
-- `<project-root>/.opencode/crabcode.json`
-- `<project-root>/crabcode.jsonc`
-- `<project-root>/crabcode.json`
+- `<project-root>/.ai48code/ai48code.jsonc`
+- `<project-root>/.ai48code/ai48code.json`
+- `<project-root>/.opencode/ai48code.jsonc`
+- `<project-root>/.opencode/ai48code.json`
+- `<project-root>/ai48code.jsonc`
+- `<project-root>/ai48code.json`
 
 Rationale:
 
 - This supports existing OpenCode users without forcing duplicated config.
-- Supporting `.opencode/crabcode.json(c)` allows teams to keep config near existing OpenCode structure while adopting Crabcode-specific keys.
+- Supporting `.opencode/ai48code.json(c)` allows teams to keep config near existing OpenCode structure while adopting ai48code-specific keys.
 
 ### Project Root Discovery
 
@@ -126,9 +126,9 @@ Processing rules:
 - Support multiple placeholders within the same string.
 - If a `{file:...}` read fails, replace with empty string and record a warning diagnostic.
 
-## Compatibility Strategy (OpenCode + Crabcode)
+## Compatibility Strategy (OpenCode + ai48code)
 
-We load both OpenCode and Crabcode sources, but we do not implement all OpenCode keys.
+We load both OpenCode and ai48code sources, but we do not implement all OpenCode keys.
 
 ### Keys We Intend to Parse/Merge (OpenCode-Compatible)
 
@@ -159,7 +159,7 @@ If we later expand the compatibility set, we do it by:
 We ignore these keys when they appear in OpenCode configs:
 
 - `keybinds`
-- `theme` (Crabcode does not read theme selection from OpenCode config)
+- `theme` (ai48code does not read theme selection from OpenCode config)
 - `custom tools` (in OpenCode schema: `tool` / `tools` are not the same as “custom tools”; we ignore the custom-tool feature)
 - `share`
 - `tui`
@@ -168,31 +168,31 @@ We ignore these keys when they appear in OpenCode configs:
 
 We should still allow these keys to exist (no parse error); we just exclude them from the merged config we act upon.
 
-### Crabcode-Specific Additions
+### ai48code-Specific Additions
 
-Crabcode config supports everything in the compatibility set above, plus:
+ai48code config supports everything in the compatibility set above, plus:
 
-- `sounds` (Crabcode-only)
-- `sounds.<event>.notify` (Crabcode-only desktop notifications, default off per event)
-- `theme` (Crabcode controls the theme selection, but the theme system is compatible with OpenCode)
+- `sounds` (ai48code-only)
+- `sounds.<event>.notify` (ai48code-only desktop notifications, default off per event)
+- `theme` (ai48code controls the theme selection, but the theme system is compatible with OpenCode)
 
 If these appear in OpenCode config files, they are ignored.
 
-## Crabcode Config Schema (Initial)
+## ai48code Config Schema (Initial)
 
 Minimal schema we actively apply in the first iteration:
 
 ```jsonc
 {
-  "$schema": "https://crabcode.ai/config.json", // future
+  "$schema": "https://ai48code.ai/config.json", // future
 
-  // Crabcode-only theme values
+  // ai48code-only theme values
   "theme": "default",
 
   // OpenCode-compatible
   "model": "openai/gpt-5.2",
 
-  // Crabcode-only (All are optional to use, but these are the defaults)
+  // ai48code-only (All are optional to use, but these are the defaults)
   "sounds": {
     "error": { "file": "/absolute/path.wav", "enabled": false, "notify": false },
     "complete": { "file": "/absolute/path.wav", "enabled": true, "notify": true },
@@ -214,7 +214,7 @@ Sounds requirements:
 
 ### Desktop Notification Delivery (`sounds.<event>.notify`)
 
-When `sounds.<event>.notify` is `true`, Crabcode should emit a native desktop notification for that event.
+When `sounds.<event>.notify` is `true`, ai48code should emit a native desktop notification for that event.
 
 Cross-platform backend plan:
 
@@ -255,17 +255,17 @@ Later behavior (future phases):
 
 ## Theme Support (OpenCode-Compatible)
 
-Crabcode supports OpenCode's theme JSON format and reads theme definitions from the same `themes/` folders OpenCode uses (https://opencode.ai/docs/themes/#custom-themes).
+ai48code supports OpenCode's theme JSON format and reads theme definitions from the same `themes/` folders OpenCode uses (https://opencode.ai/docs/themes/#custom-themes).
 
 ### Theme Selection Rules
 
-- `theme` is read from Crabcode config files only (e.g. `~/.config/crabcode/crabcode.json(c)` and `.crabcode/crabcode.json(c)` and `.opencode/crabcode.json(c)`).
-- If `theme` is present only in OpenCode config files, Crabcode ignores it.
+- `theme` is read from ai48code config files only (e.g. `~/.config/ai48code/ai48code.json(c)` and `.ai48code/ai48code.json(c)` and `.opencode/ai48code.json(c)`).
+- If `theme` is present only in OpenCode config files, ai48code ignores it.
 
 Theme value format:
 
 - `theme` is a theme ID (string), not a path.
-- The ID is resolved by searching theme definitions in both OpenCode and Crabcode theme folders.
+- The ID is resolved by searching theme definitions in both OpenCode and ai48code theme folders.
 
 ### Theme Discovery (Built-in + Custom)
 
@@ -275,21 +275,21 @@ Recommended combined hierarchy:
 
 1. Built-in themes (embedded or shipped with the binary)
 2. OpenCode user themes: `$XDG_CONFIG_HOME/opencode/themes/*.json`
-3. Crabcode user themes: `$XDG_CONFIG_HOME/crabcode/themes/*.json`
+3. ai48code user themes: `$XDG_CONFIG_HOME/ai48code/themes/*.json`
 4. OpenCode project themes: `<project-root>/.opencode/themes/*.json`
-5. Crabcode project themes: `<project-root>/.crabcode/themes/*.json`
+5. ai48code project themes: `<project-root>/.ai48code/themes/*.json`
 6. Current working directory themes: `./.opencode/themes/*.json` (if different from project root)
 
-This preserves OpenCode's precedence while allowing Crabcode-native theme folders.
+This preserves OpenCode's precedence while allowing ai48code-native theme folders.
 
 ## Decisions Locked In (From Discussion)
 
-- Theme selection: theme ID only; resolve from `themes/` folders in both OpenCode and Crabcode locations.
-- Support global "flat" configs (e.g. `$XDG_CONFIG_HOME/opencode.json(c)`, `$XDG_CONFIG_HOME/crabcode.json(c)`) in addition to app directories.
-- Support project-root configs (e.g. `<project-root>/opencode.json(c)`, `<project-root>/crabcode.json(c)`) in addition to dot-directories.
-- Only one config file per layer (OpenCode global, Crabcode global, OpenCode local, Crabcode local); multiple candidates for the same layer is an error.
+- Theme selection: theme ID only; resolve from `themes/` folders in both OpenCode and ai48code locations.
+- Support global "flat" configs (e.g. `$XDG_CONFIG_HOME/opencode.json(c)`, `$XDG_CONFIG_HOME/ai48code.json(c)`) in addition to app directories.
+- Support project-root configs (e.g. `<project-root>/opencode.json(c)`, `<project-root>/ai48code.json(c)`) in addition to dot-directories.
+- Only one config file per layer (OpenCode global, ai48code global, OpenCode local, ai48code local); multiple candidates for the same layer is an error.
 - `null` means unset during merge.
-- No `CRABCODE_CONFIG` env override for now.
+- No `ai48code_CONFIG` env override for now.
 
 ## Diagnostics and “Unimplemented” Reporting
 

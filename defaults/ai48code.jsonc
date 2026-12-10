@@ -1,6 +1,6 @@
 {
   // Optional: enables editor completion/validation.
-  "$schema": "https://raw.githubusercontent.com/blankeos/crabcode/main/crabcode.schema.json",
+  "$schema": "https://raw.githubusercontent.com/sofyan48/ai48code/main/ai48code.schema.json",
 
   // Theme ID (not a path). AI48Code resolves theme IDs from built-ins and theme folders.
   // Example built-ins live under `src/generated_themes/*.json`.

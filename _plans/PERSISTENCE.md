@@ -1,16 +1,16 @@
 [DONE]
 
-# Persistence Layer for Crabcode
+# Persistence Layer for ai48code
 
 ## Overview
 
-Crabcode uses a hybrid persistence strategy combining SQLite for structured data (sessions, messages) and a simple JSON file for credentials.
+ai48code uses a hybrid persistence strategy combining SQLite for structured data (sessions, messages) and a simple JSON file for credentials.
 
 ## Storage Locations
 
-- **SQLite Database**: `~/.local/share/crabcode/data.db`
-- **Credentials**: `~/.local/share/crabcode/auth.json`
-- **Provider Cache**: `~/.cache/crabcode/providers.json` (provider list and models)
+- **SQLite Database**: `~/.local/share/ai48code/data.db`
+- **Credentials**: `~/.local/share/ai48code/auth.json`
+- **Provider Cache**: `~/.cache/ai48code/providers.json` (provider list and models)
 
 ## SQLite Schema
 
@@ -222,13 +222,13 @@ anyhow = "1.0"
 fn get_data_dir() -> PathBuf {
     dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("crabcode")
+        .join("ai48code")
 }
 
 fn get_cache_dir() -> PathBuf {
     dirs::cache_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("crabcode")
+        .join("ai48code")
 }
 
 fn ensure_data_dir() -> Result<(), Error> {

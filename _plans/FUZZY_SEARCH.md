@@ -260,7 +260,7 @@ mod tests {
 1. **Multi-column matching**: Match on filename + path separately
 2. **Custom bonus system**: Boost recent files from frecency
 3. **Async streaming**: Integrate with tokio for non-blocking file discovery
-4. **CLI picker**: Standalone `crabcode pick` command for file selection
+4. **CLI picker**: Standalone `ai48code pick` command for file selection
 5. **Preview window**: Show file preview in TUI while selecting
 
 ## References

@@ -14882,7 +14882,7 @@ mod tests {
         app.set_file_tree_position(PanelPosition::Left);
         let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
         terminal.draw(|frame| app.render(frame)).unwrap();
-        assert_eq!(app.content_area().x, 32);
+        assert_eq!(app.content_area().x, 40);
 
         let mouse = |kind, column, row| MouseEvent {
             kind,
@@ -14891,11 +14891,11 @@ mod tests {
             modifiers: KeyModifiers::NONE,
         };
         // Drag the border (last panel column) 10 cells to the right.
-        app.handle_mouse_event(mouse(MouseEventKind::Down(MouseButton::Left), 31, 10));
-        app.handle_mouse_event(mouse(MouseEventKind::Drag(MouseButton::Left), 41, 10));
-        app.handle_mouse_event(mouse(MouseEventKind::Up(MouseButton::Left), 41, 10));
+        app.handle_mouse_event(mouse(MouseEventKind::Down(MouseButton::Left), 39, 10));
+        app.handle_mouse_event(mouse(MouseEventKind::Drag(MouseButton::Left), 49, 10));
+        app.handle_mouse_event(mouse(MouseEventKind::Up(MouseButton::Left), 49, 10));
         terminal.draw(|frame| app.render(frame)).unwrap();
-        assert_eq!(app.content_area().x, 42);
+        assert_eq!(app.content_area().x, 50);
         // Open zz_dir/ (the only row).
         app.handle_mouse_event(mouse(MouseEventKind::Down(MouseButton::Left), 3, 1));
         app.poll_file_tree();
@@ -14903,7 +14903,7 @@ mod tests {
         // A fresh panel built from prefs restores all of it.
         let dao = crate::persistence::PrefsDAO::new().unwrap();
         app.file_tree = file_tree_from_prefs(true, Some(&dao));
-        assert_eq!(app.file_tree.width(), 42);
+        assert_eq!(app.file_tree.width(), 50);
         assert_eq!(app.file_tree.position(), PanelPosition::Left);
         terminal.draw(|frame| app.render(frame)).unwrap();
         let names: Vec<String> = app

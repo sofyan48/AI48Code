@@ -148,7 +148,7 @@ ordering must stay consistent with what we send.
    - every tool `call_id` on stream finish vs tool result  
 2. Compare a **working single-tool** request body vs **failing dual-tool**.  
 3. If possible, hit gateway with a minimal curl of the same multi-tool
-   history to isolate crabcode vs upstream.  
+   history to isolate ai48code vs upstream.  
 4. Check whether OpenAI Responses API path vs Chat Completions differs for
    this model on gateway.
 
@@ -238,4 +238,4 @@ Matrix to run:
 - [ ] Live verify kimi-for-coding multi-tool  
 - [ ] Live verify Claude multi-tool  
 - [ ] Live verify / fix Vercel gateway kimi-k3 multi-tool  
-- [ ] Optional: better 400 logging (truncated request messages + tool ids)  
+- [ ] Optional: better 400 logging (truncated request messages + tool ids)

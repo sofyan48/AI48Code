@@ -11,7 +11,7 @@ Keep typing, scrolling, hover, and streaming responsive during long chat session
 
 ## Next
 
-1. Add lightweight performance tracing behind `CRABCODE_PERF_TRACE=1`.
+1. Add lightweight performance tracing behind `ai48code_PERF_TRACE=1`.
    - Track total frame render time.
    - Track chat render time.
    - Track chat cache rebuild time.

@@ -7,8 +7,8 @@ use std::process::{Command, Stdio};
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 
-pub(crate) const GITHUB_REPO: &str = "Blankeos/ai48code";
-const BREW_FORMULA: &str = "blankeos/tap/ai48code";
+pub(crate) const GITHUB_REPO: &str = "sofyan48/ai48code";
+const BREW_FORMULA: &str = "sofyan48/tap/ai48code";
 const NPM_PACKAGE: &str = "ai48code";
 const BINARY_NAME: &str = "ai48code";
 
@@ -98,7 +98,7 @@ pub(crate) fn current_version() -> String {
 /// the active terminal), and helpers get no-input env. Returns the target
 /// version. Errors carry the failing command plus the tail of its output.
 /// AI48Code has no published release channel. The package names and GitHub
-/// repo this module targets belong to upstream crabcode (or to nobody), so a
+/// repo this module targets belong to upstream ai48code (or to nobody), so a
 /// self-upgrade would install someone else's package. Refuse instead.
 fn self_upgrade_unavailable() -> Result<()> {
     bail!(

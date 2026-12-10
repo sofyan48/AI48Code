@@ -843,14 +843,33 @@ struct AcpSession {
     cancellation: Option<CancellationToken>,
 }
 
+/// Refreshes heartbeats of sessions this ACP process is streaming so other
+/// instances sharing the history DB do not treat them as crashed. Runs on a
+/// plain thread (no runtime needed) and stops once the service is dropped.
+fn spawn_session_heartbeat(manager: std::sync::Weak<Mutex<SessionManager>>) {
+    let _ = std::thread::Builder::new()
+        .name("acp-session-heartbeat".into())
+        .spawn(move || loop {
+            std::thread::sleep(crate::session::manager::SESSION_HEARTBEAT_INTERVAL);
+            let Some(manager) = manager.upgrade() else {
+                break;
+            };
+            if let Ok(mut manager) = manager.lock() {
+                manager.heartbeat_if_due();
+            };
+        });
+}
+
 impl AcpService {
     pub fn new(initial_workspace: &Path) -> Result<Self, Error> {
         let session_manager = SessionManager::new()
             .with_history_for_workspace(initial_workspace)
             .map_err(|_| internal_error())?;
+        let session_manager = Arc::new(Mutex::new(session_manager));
+        spawn_session_heartbeat(Arc::downgrade(&session_manager));
         Ok(Self {
             sessions: Arc::new(AsyncMutex::new(AcpSessions::default())),
-            session_manager: Arc::new(Mutex::new(session_manager)),
+            session_manager,
             client_capabilities: Arc::new(Mutex::new(Default::default())),
         })
     }

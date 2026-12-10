@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/blankeos/gittydocs/main/gittydocs.schema.json",
+  "$schema": "https://raw.githubusercontent.com/sofyan48/gittydocs/main/gittydocs.schema.json",
   "theme": {
     "preset": "ember",
   },
@@ -7,7 +7,7 @@
     "name": "ai48code",
     "favicon": "/static/favicon.png",
     "repo": {
-      "owner": "blankeos",
+      "owner": "sofyan48",
       "name": "ai48code",
       "ref": "main",
       "docsPath": "_docs",

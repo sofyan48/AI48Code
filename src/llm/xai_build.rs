@@ -100,13 +100,13 @@ fn request_overrides_with_version(
     let mut headers = std::collections::HashMap::new();
     headers.insert(
         "User-Agent".to_string(),
-        format!("crabcode/{}", env!("CARGO_PKG_VERSION")),
+        format!("ai48code/{}", env!("CARGO_PKG_VERSION")),
     );
     headers.insert(TOKEN_AUTH_HEADER.to_string(), TOKEN_AUTH_VALUE.to_string());
     headers.insert("x-grok-model-override".to_string(), model.clone());
     headers.insert(
         "x-grok-client-identifier".to_string(),
-        "crabcode".to_string(),
+        "ai48code".to_string(),
     );
     headers.insert(VERSION_HEADER.to_string(), protocol_version);
     headers.insert("x-grok-client-mode".to_string(), "default".to_string());
@@ -474,7 +474,7 @@ mod tests {
         );
         assert_eq!(
             overrides.headers.get("User-Agent").map(String::as_str),
-            Some(concat!("crabcode/", env!("CARGO_PKG_VERSION")))
+            Some(concat!("ai48code/", env!("CARGO_PKG_VERSION")))
         );
         assert_eq!(
             overrides

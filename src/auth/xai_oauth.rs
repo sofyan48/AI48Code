@@ -84,7 +84,7 @@ pub fn now_unix_ms() -> i64 {
 
 pub fn build_user_agent() -> String {
     format!(
-        "crabcode/{} ({} {}; {})",
+        "ai48code/{} ({} {}; {})",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,
@@ -522,7 +522,7 @@ fn build_authorize_url(pkce: &PkceCodes, state: &str, nonce: &str) -> Result<Str
         .append_pair("state", state)
         .append_pair("nonce", nonce)
         .append_pair("plan", "generic")
-        .append_pair("referrer", "crabcode");
+        .append_pair("referrer", "ai48code");
 
     Ok(url.to_string())
 }
@@ -659,7 +659,7 @@ mod tests {
         );
         assert_eq!(params.get("scope").map(String::as_str), Some(OAUTH_SCOPE));
         assert_eq!(params.get("plan").map(String::as_str), Some("generic"));
-        assert_eq!(params.get("referrer").map(String::as_str), Some("crabcode"));
+        assert_eq!(params.get("referrer").map(String::as_str), Some("ai48code"));
     }
 
     #[test]
