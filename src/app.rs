@@ -13664,29 +13664,19 @@ impl App {
         msg: String,
         image_paths: Vec<std::path::PathBuf>,
     ) {
-        if (!msg.is_empty() || !image_paths.is_empty()) && self.base_focus == BaseFocus::Home {
-            if self.session_manager.get_current_session_id().is_none() {
+        if msg.is_empty() && image_paths.is_empty() {
+            return;
+        }
+
+        match self.session_manager.get_current_session_id().cloned() {
+            None => {
                 let session_title = self
                     .pending_session_title
                     .take()
                     .unwrap_or_else(|| Self::generate_title_from_message(&msg));
                 self.create_new_session(Some(session_title));
             }
-            self.append_user_message_to_current_session(msg.clone(), image_paths);
-            self.base_focus = BaseFocus::Chat;
-
-            if let Err(e) = self.start_llm_streaming(&msg) {
-                self.play_sound_event(crate::sound::SoundEvent::Error);
-                self.notify_terminal_event(crate::sound::SoundEvent::Error);
-                push_toast(Toast::new(
-                    format!("LLM error: {}", e),
-                    ToastLevel::Error,
-                    None,
-                ));
-            }
-        } else if (!msg.is_empty() || !image_paths.is_empty()) && self.base_focus == BaseFocus::Chat
-        {
-            if let Some(session_id) = self.session_manager.get_current_session_id().cloned() {
+            Some(session_id) if self.base_focus == BaseFocus::Chat => {
                 self.ensure_session_view_state(&session_id);
                 let mut pending_message = crate::session::types::Message::user(&msg);
                 pending_message.local_image_paths = image_paths
@@ -13705,17 +13695,20 @@ impl App {
                     return;
                 }
             }
-            self.append_user_message_to_current_session(msg.clone(), image_paths);
+            Some(_) => {}
+        }
 
-            if let Err(e) = self.start_llm_streaming(&msg) {
-                self.play_sound_event(crate::sound::SoundEvent::Error);
-                self.notify_terminal_event(crate::sound::SoundEvent::Error);
-                push_toast(Toast::new(
-                    format!("LLM error: {}", e),
-                    ToastLevel::Error,
-                    None,
-                ));
-            }
+        self.append_user_message_to_current_session(msg.clone(), image_paths);
+        self.base_focus = BaseFocus::Chat;
+
+        if let Err(e) = self.start_llm_streaming(&msg) {
+            self.play_sound_event(crate::sound::SoundEvent::Error);
+            self.notify_terminal_event(crate::sound::SoundEvent::Error);
+            push_toast(Toast::new(
+                format!("LLM error: {}", e),
+                ToastLevel::Error,
+                None,
+            ));
         }
     }
 
@@ -19945,6 +19938,46 @@ mod tests {
 
         assert!(app.session_manager.list_sessions().is_empty());
         assert_eq!(app.pending_session_title.as_deref(), Some("Named draft"));
+    }
+
+    #[tokio::test]
+    async fn first_chat_message_after_graphify_creates_session() {
+        let mut app = test_app();
+        app.start_blank_session(Some("Graphify follow-up".to_string()));
+        app.command_registry
+            .register(crate::command::registry::Command {
+                name: "graphify".to_string(),
+                description: String::new(),
+                handler: |_, _| {
+                    Box::pin(async {
+                        crate::command::registry::CommandResult::Success(
+                            "Local graph summary".into(),
+                        )
+                    })
+                },
+                hidden_tokens: vec![],
+                chat_only: false,
+            });
+        let InputType::Command(parsed) = app.parse_prompt_input("/graphify") else {
+            panic!("expected the Graphify command");
+        };
+        app.process_command_input(parsed).await;
+
+        assert_eq!(app.base_focus, BaseFocus::Chat);
+        assert!(app.session_manager.get_current_session_id().is_none());
+
+        let prompt = "Explain the startup path";
+        app.handle_message_input(prompt.to_string());
+
+        let id = app.session_manager.get_current_session_id().unwrap();
+        let session = app.session_manager.get_session_ref(id).unwrap();
+        assert_eq!(session.title, "Graphify follow-up");
+        assert_eq!(
+            session.messages[0].role,
+            crate::session::types::MessageRole::User
+        );
+        assert_eq!(session.messages[0].content, prompt);
+        assert!(app.session_view_states[id].stream.is_some());
     }
 
     #[test]
