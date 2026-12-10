@@ -39,8 +39,9 @@ async fn run_graphify_command(query: &str) -> anyhow::Result<String> {
             config.command()
         )
     })?;
-    let ctx = ToolContext::from_cancel_token("", "", "", tokio_util::sync::CancellationToken::new())
-        .with_workdir(loaded.project_root);
+    let ctx =
+        ToolContext::from_cancel_token("", "", "", tokio_util::sync::CancellationToken::new())
+            .with_workdir(loaded.project_root);
     let built = tool.ensure_index(&ctx).await?;
     let params = if query.trim().is_empty() {
         serde_json::json!({"action": "god_nodes", "top": 10})
@@ -49,7 +50,10 @@ async fn run_graphify_command(query: &str) -> anyhow::Result<String> {
     };
     let result = tool.execute(params, &ctx).await?;
     if built {
-        Ok(format!("Created a local Graphify code index.\n\n{}", result.output))
+        Ok(format!(
+            "Created a local Graphify code index.\n\n{}",
+            result.output
+        ))
     } else {
         Ok(result.output)
     }
@@ -1220,7 +1224,8 @@ pub fn register_all_commands(registry: &mut Registry) {
 
     registry.register(Command {
         name: "graphify".to_string(),
-        description: "Build the local code index if needed, then show an overview or query it".to_string(),
+        description: "Build the local code index if needed, then show an overview or query it"
+            .to_string(),
         handler: handle_graphify,
         hidden_tokens: vec![],
         chat_only: false,

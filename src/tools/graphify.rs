@@ -375,7 +375,11 @@ impl GraphifyTool {
             .current_dir(workdir)
             .env_remove("GRAPHIFY_OUT")
             .env_remove("GRAPHIFY_FORCE");
-        if graph.with_file_name("graph.html").symlink_metadata().is_err() {
+        if graph
+            .with_file_name("graph.html")
+            .symlink_metadata()
+            .is_err()
+        {
             command.env("GRAPHIFY_VIZ_NODE_LIMIT", "0");
         }
         let output = self
