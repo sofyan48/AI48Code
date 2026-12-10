@@ -916,6 +916,8 @@ impl ClientSessionState {
 }
 
 const FILE_TREE_VISIBLE_PREF: &str = "file_tree_visible";
+/// Staged diff budget sent to the model for an AI commit message.
+const COMMIT_MESSAGE_DIFF_BYTES: usize = 12_000;
 
 pub struct App {
     pub running: bool,
@@ -3813,6 +3815,68 @@ impl App {
         self.file_tree.split(self.last_frame_size).0
     }
 
+    /// ✦ button: write the commit message for the staged diff with a model.
+    /// Uses `small_model` when configured, like session titles, otherwise the
+    /// active model.
+    fn generate_commit_message(&mut self) {
+        if self.file_tree.ai_generating() {
+            return;
+        }
+        let Some(root) = self.file_tree.root().map(std::path::Path::to_path_buf) else {
+            return;
+        };
+        let warn = |message: &str| {
+            push_toast(Toast::new(
+                message,
+                ToastLevel::Warning,
+                Some(std::time::Duration::from_secs(4)),
+            ));
+        };
+        if self
+            .file_tree
+            .git()
+            .is_none_or(|git| git.staged_count() == 0)
+        {
+            warn("Stage files first: the message is written from the staged diff");
+            return;
+        }
+        let (provider, model) = match &self.small_model {
+            Some(small) => (small.provider.clone(), small.model.clone()),
+            None => (self.provider_name.clone(), self.model.clone()),
+        };
+        if provider.trim().is_empty() || model.trim().is_empty() {
+            warn("Pick a model with /models first");
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.file_tree.start_ai_message(rx);
+        tokio::spawn(async move {
+            let staged = tokio::task::spawn_blocking(move || {
+                crate::ui::components::git_changes::staged_diff_for_ai(
+                    &root,
+                    COMMIT_MESSAGE_DIFF_BYTES,
+                )
+            })
+            .await;
+            let result = match staged {
+                Ok(Ok(staged)) => {
+                    crate::llm::client::generate_commit_message(provider, model, staged)
+                        .await
+                        .map_err(|err| err.to_string())
+                }
+                Ok(Err(err)) => Err(err),
+                Err(err) => Err(err.to_string()),
+            };
+            let _ = tx.send(result);
+        });
+    }
+
+    /// Lands panel background work (git status, git ops, AI message) while
+    /// idle. Returns whether the screen should be redrawn.
+    pub fn poll_file_tree(&mut self) -> bool {
+        self.file_tree.poll_background()
+    }
+
     fn blur_commit_input(&mut self) {
         self.file_tree.set_commit_focus(false);
         if self.overlay_focus == OverlayFocus::GitCommitMessage {
@@ -5659,6 +5723,10 @@ impl App {
                 FileTreeAction::InsertMention(path) => {
                     // Same shape the `@` file autocomplete inserts.
                     self.input.insert_str(&format!("@{path} "));
+                    return;
+                }
+                FileTreeAction::GenerateCommitMessage => {
+                    self.generate_commit_message();
                     return;
                 }
                 FileTreeAction::FocusCommitInput => {
@@ -11202,7 +11270,9 @@ impl App {
     /// no renders) so completion lands promptly without 60fps churn and
     /// without blocking startup (check starts after first paint).
     pub fn has_pending_update_work(&self) -> bool {
-        self.update_check_receiver.is_some() || self.upgrade_receiver.is_some()
+        self.update_check_receiver.is_some()
+            || self.upgrade_receiver.is_some()
+            || self.file_tree.has_pending_work()
     }
 
     fn sessions_dialog_has_streaming_rows(&self) -> bool {

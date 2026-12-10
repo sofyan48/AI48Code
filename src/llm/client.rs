@@ -1095,31 +1095,25 @@ pub async fn summarize_for_compaction(
     })
 }
 
-pub async fn generate_session_title(
-    provider_name: String,
-    model: String,
-    user_message: String,
+/// Sends one user prompt (no tools) and returns the streamed text.
+async fn one_shot_text(
+    request_config: &ProviderRequestConfig,
+    prompt: String,
+    what: &str,
 ) -> Result<String, DynError> {
-    let (warning_sender, _warning_receiver) = tokio::sync::mpsc::unbounded_channel();
-    let request_config =
-        prepare_request_config(&provider_name, model, None, false, &warning_sender).await?;
-    let prompt = format!(
-        "Generate a concise chat title for this user request.\n\nRules:\n- Return only the title, no quotes or punctuation wrapper.\n- 3 to 7 words.\n- Use title case only when natural.\n- Do not end with a period.\n\nUser request:\n{}",
-        user_message.trim()
-    );
     let messages = vec![AisdkMessage::user(prompt)];
     let mut response =
-        stream_provider_request(&request_config, messages, Vec::new(), None, None).await?;
+        stream_provider_request(request_config, messages, Vec::new(), None, None).await?;
 
-    let mut title = String::new();
+    let mut text_out = String::new();
     while let Some(chunk) = response.stream.next().await {
         match chunk {
-            ChunkType::Text(text) => title.push_str(&text),
+            ChunkType::Text(text) => text_out.push_str(&text),
             ChunkType::Failed(err) => {
-                return Err(anyhow::anyhow!("Title generation failed: {}", err).into());
+                return Err(anyhow::anyhow!("{what} failed: {}", err).into());
             }
             ChunkType::NotSupported(msg) => {
-                return Err(anyhow::anyhow!("Title generation unsupported: {}", msg).into());
+                return Err(anyhow::anyhow!("{what} unsupported: {}", msg).into());
             }
             ChunkType::Reasoning(_)
             | ChunkType::ReasoningItem(_)
@@ -1136,12 +1130,91 @@ pub async fn generate_session_title(
             | ChunkType::Start
             | ChunkType::Incomplete(_) => {}
             ChunkType::StreamRollback { text, .. } => {
-                if title.ends_with(&text) {
-                    title.truncate(title.len() - text.len());
+                if text_out.ends_with(&text) {
+                    text_out.truncate(text_out.len() - text.len());
                 }
             }
         }
     }
+    Ok(text_out)
+}
+
+/// Writes a one-line commit message for a staged diff.
+pub async fn generate_commit_message(
+    provider_name: String,
+    model: String,
+    staged: crate::ui::components::git_changes::StagedDiff,
+) -> Result<String, DynError> {
+    let (warning_sender, _warning_receiver) = tokio::sync::mpsc::unbounded_channel();
+    let request_config =
+        prepare_request_config(&provider_name, model, None, false, &warning_sender).await?;
+    let mut notes = Vec::new();
+    if !staged.withheld.is_empty() {
+        notes.push(format!(
+            "Content of these sensitive files was withheld: {}",
+            staged.withheld.join(", ")
+        ));
+    }
+    if staged.truncated {
+        notes.push("The diff below was truncated.".to_string());
+    }
+    let prompt = format!(
+        "Write a git commit message for these staged changes.\n\n\
+         Rules:\n\
+         - Return only the message: one line, no quotes, no code fences, no body.\n\
+         - Use the Conventional Commits format `type(scope): summary` (types: feat, fix, refactor, docs, test, chore, perf, style, build, ci). The scope is optional.\n\
+         - Imperative mood, lowercase summary, at most 72 characters, no trailing period.\n\
+         - Describe the intent of the change, not a file list.\n\n\
+         {notes}Files changed:\n{stat}\n\nDiff:\n{diff}",
+        notes = if notes.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n\n", notes.join("\n"))
+        },
+        stat = staged.stat.trim(),
+        diff = staged.diff.trim(),
+    );
+    let raw = one_shot_text(&request_config, prompt, "Commit message generation").await?;
+    let message = sanitize_commit_message(&raw);
+    if message.is_empty() {
+        return Err(anyhow::anyhow!("Commit message generation returned nothing").into());
+    }
+    Ok(message)
+}
+
+/// First non-empty line, without fences, wrapping quotes, or a trailing period.
+fn sanitize_commit_message(raw: &str) -> String {
+    let line = raw
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with("```"))
+        .unwrap_or("");
+    let mut message = line
+        .trim_matches(|ch| matches!(ch, '"' | '\'' | '`'))
+        .trim()
+        .to_string();
+    while message.ends_with('.') {
+        message.pop();
+    }
+    if message.chars().count() > 100 {
+        message = message.chars().take(100).collect::<String>();
+    }
+    message.trim().to_string()
+}
+
+pub async fn generate_session_title(
+    provider_name: String,
+    model: String,
+    user_message: String,
+) -> Result<String, DynError> {
+    let (warning_sender, _warning_receiver) = tokio::sync::mpsc::unbounded_channel();
+    let request_config =
+        prepare_request_config(&provider_name, model, None, false, &warning_sender).await?;
+    let prompt = format!(
+        "Generate a concise chat title for this user request.\n\nRules:\n- Return only the title, no quotes or punctuation wrapper.\n- 3 to 7 words.\n- Use title case only when natural.\n- Do not end with a period.\n\nUser request:\n{}",
+        user_message.trim()
+    );
+    let title = one_shot_text(&request_config, prompt, "Title generation").await?;
 
     let title = sanitize_generated_title(&title);
     if title.is_empty() {
@@ -2924,6 +2997,25 @@ fn normalize_anthropic_base_url(base_url: &str) -> String {
         trimmed.trim_end_matches("/v1").to_string()
     } else {
         trimmed.to_string()
+    }
+}
+
+#[cfg(test)]
+mod commit_message_tests {
+    use super::sanitize_commit_message;
+
+    #[test]
+    fn sanitizes_model_output_to_one_clean_line() {
+        assert_eq!(
+            sanitize_commit_message("```\nfeat(tui): add git panel.\n```"),
+            "feat(tui): add git panel"
+        );
+        assert_eq!(
+            sanitize_commit_message("  \"fix: handle empty diff\"  \n\nbody text"),
+            "fix: handle empty diff"
+        );
+        assert_eq!(sanitize_commit_message("   \n  "), "");
+        assert_eq!(sanitize_commit_message(&"a".repeat(150)).len(), 100);
     }
 }
 

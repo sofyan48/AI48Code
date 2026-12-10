@@ -39,6 +39,9 @@ const SCROLL_STEP: usize = 3;
 /// Header + at least one row + message box + buttons.
 const MIN_CHANGES_HEIGHT: u16 = 4;
 const COMMIT_PLACEHOLDER: &str = "Commit message";
+const GENERATING_PLACEHOLDER: &str = "Writing message…";
+/// Icon of the "write commit message with AI" button.
+pub const AI_ICON: &str = "✦";
 const TOAST_SECS: u64 = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +63,8 @@ pub enum FileTreeAction {
     InsertMention(String),
     /// The commit message box was clicked; route keyboard input to it.
     FocusCommitInput,
+    /// The ✦ button was clicked; ask a model to write the commit message.
+    GenerateCommitMessage,
 }
 
 /// Result of a key press while the commit message box has focus.
@@ -72,6 +77,8 @@ pub enum CommitKeyAction {
 
 type StatusJob = mpsc::Receiver<(PathBuf, Option<GitSnapshot>)>;
 type OpJob = mpsc::Receiver<Result<String, String>>;
+/// Receives an AI-written commit message (or an error to show).
+pub type AiMessageJob = mpsc::Receiver<Result<String, String>>;
 
 /// Hit areas recorded during the last render of the Changes section.
 #[derive(Debug, Default, Clone, Copy)]
@@ -79,6 +86,7 @@ struct ChangesLayout {
     header_checkbox: Option<Rect>,
     list: Option<Rect>,
     input: Option<Rect>,
+    ai_button: Option<Rect>,
     commit_button: Option<Rect>,
     push_button: Option<Rect>,
 }
@@ -105,6 +113,7 @@ pub struct FileTree {
     changes_layout: ChangesLayout,
     commit_message: String,
     commit_focused: bool,
+    ai_job: Option<AiMessageJob>,
 }
 
 impl Default for FileTree {
@@ -133,6 +142,7 @@ impl FileTree {
             changes_layout: ChangesLayout::default(),
             commit_message: String::new(),
             commit_focused: false,
+            ai_job: None,
         }
     }
 
@@ -176,6 +186,44 @@ impl FileTree {
 
     pub fn commit_message(&self) -> &str {
         &self.commit_message
+    }
+
+    pub fn root(&self) -> Option<&Path> {
+        self.root.as_deref()
+    }
+
+    pub fn ai_generating(&self) -> bool {
+        self.ai_job.is_some()
+    }
+
+    /// Hands over a running AI commit-message request; its result fills the
+    /// message box (replacing what was typed) or shows an error toast.
+    pub fn start_ai_message(&mut self, job: AiMessageJob) {
+        self.ai_job = Some(job);
+    }
+
+    /// Whether background work is in flight (the app polls faster meanwhile).
+    pub fn has_pending_work(&self) -> bool {
+        self.status_job.is_some() || self.op_job.is_some() || self.ai_job.is_some()
+    }
+
+    /// Applies finished background work and the periodic refresh outside of
+    /// rendering, so results show up while the UI is otherwise idle. Returns
+    /// whether anything visible changed (the caller should redraw).
+    pub fn poll_background(&mut self) -> bool {
+        if !self.visible || self.panel_area.is_none() {
+            return false;
+        }
+        let mut changed = self.poll_jobs();
+        let stale = self
+            .last_refresh
+            .is_none_or(|at| at.elapsed() >= REFRESH_INTERVAL);
+        if stale {
+            let before = self.rows.clone();
+            self.refresh();
+            changed |= self.rows != before;
+        }
+        changed
     }
 
     /// Points the panel at `root`, resetting state when the workspace changes.
@@ -292,13 +340,16 @@ impl FileTree {
         self.spawn_status_job();
     }
 
-    /// Applies finished background work. Called every render.
-    fn poll_jobs(&mut self) {
+    /// Applies finished background work. Returns whether anything changed.
+    fn poll_jobs(&mut self) -> bool {
+        let mut changed = false;
         if let Some(rx) = &self.status_job {
             match rx.try_recv() {
                 Ok((root, snapshot)) => {
                     self.status_job = None;
+                    let before = self.git.clone();
                     self.apply_status(root, snapshot);
+                    changed |= self.git != before;
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
                 Err(mpsc::TryRecvError::Disconnected) => self.status_job = None,
@@ -309,16 +360,50 @@ impl FileTree {
                 Ok(result) => {
                     let (op, _) = self.op_job.take().expect("op job present");
                     self.finish_op(op, result);
+                    changed = true;
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
-                Err(mpsc::TryRecvError::Disconnected) => self.op_job = None,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.op_job = None;
+                    changed = true;
+                }
             }
+        }
+        if let Some(rx) = &self.ai_job {
+            match rx.try_recv() {
+                Ok(result) => {
+                    self.ai_job = None;
+                    self.finish_ai_message(result);
+                    changed = true;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.ai_job = None;
+                    changed = true;
+                }
+            }
+        }
+        changed
+    }
+
+    fn finish_ai_message(&mut self, result: Result<String, String>) {
+        match result {
+            Ok(message) => self.commit_message = message,
+            Err(err) => notify(
+                format!("Could not write commit message: {err}"),
+                ToastLevel::Error,
+            ),
         }
     }
 
     /// Blocks until background git work finishes. Test helper.
     #[cfg(test)]
     fn wait_for_git(&mut self) {
+        if let Some(rx) = self.ai_job.take() {
+            if let Ok(result) = rx.recv() {
+                self.finish_ai_message(result);
+            }
+        }
         if let Some((op, rx)) = self.op_job.take() {
             if let Ok(result) = rx.recv() {
                 self.finish_op(op, result);
@@ -519,6 +604,13 @@ impl FileTree {
                 self.changes_hover = self.change_at(position);
             }
             MouseEventKind::Down(MouseButton::Left) => {
+                if hit(layout.ai_button) {
+                    return if self.ai_job.is_some() {
+                        FileTreeAction::Handled
+                    } else {
+                        FileTreeAction::GenerateCommitMessage
+                    };
+                }
                 if hit(layout.input) {
                     return FileTreeAction::FocusCommitInput;
                 }
@@ -723,6 +815,11 @@ impl FileTree {
             }),
             list: Some(list),
             input: Some(input_area),
+            ai_button: Some(Rect {
+                x: input_area.right().saturating_sub(2),
+                width: 2,
+                ..input_area
+            }),
             commit_button: None,
             push_button: None,
         };
@@ -810,9 +907,16 @@ impl FileTree {
             f.render_widget(Paragraph::new(lines), list);
         }
 
-        // Commit message box.
-        let field_width = width.saturating_sub(2);
-        let (text, style) = if self.commit_message.is_empty() && !self.commit_focused {
+        // Commit message box with the ✦ (AI) button at its right edge.
+        let field_width = width.saturating_sub(4);
+        let (text, style) = if self.ai_job.is_some() {
+            (
+                GENERATING_PLACEHOLDER.to_string(),
+                Style::default()
+                    .fg(colors.text_weak)
+                    .add_modifier(Modifier::ITALIC),
+            )
+        } else if self.commit_message.is_empty() && !self.commit_focused {
             (
                 COMMIT_PLACEHOLDER.to_string(),
                 Style::default().fg(colors.text_weak),
@@ -829,14 +933,25 @@ impl FileTree {
         } else {
             colors.background_element
         };
+        let field_bg = blend_bg(field_bg, colors);
+        let icon_style = if self.ai_job.is_some() {
+            Style::default().fg(colors.warning)
+        } else {
+            Style::default()
+                .fg(colors.primary)
+                .add_modifier(Modifier::BOLD)
+        };
         f.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                pad(&format!(" {text}"), width),
-                style.bg(blend_bg(field_bg, colors)),
-            ))),
+            Paragraph::new(Line::from(vec![
+                Span::styled(
+                    pad(&format!(" {text}"), width.saturating_sub(2)),
+                    style.bg(field_bg),
+                ),
+                Span::styled(format!("{AI_ICON} "), icon_style.bg(field_bg)),
+            ])),
             input_area,
         );
-        if self.commit_focused {
+        if self.commit_focused && self.ai_job.is_none() {
             let cursor_x = input_area.x + 1 + UnicodeWidthStr::width(text.as_str()) as u16;
             f.set_cursor_position(Position::new(
                 cursor_x.min(input_area.right().saturating_sub(1)),
@@ -1331,6 +1446,70 @@ mod tests {
         assert!(tree.commit());
         let screen = settle(&mut tree, 32, 24);
         assert!(screen.contains("[Push ↑1]"), "{screen}");
+    }
+
+    #[test]
+    fn ai_icon_requests_a_message_and_result_fills_the_box() {
+        let dir = repo();
+        let mut tree = FileTree::new(true);
+        tree.set_root(dir.path());
+        let screen = settle(&mut tree, 32, 24);
+        let input = line_with(&screen, COMMIT_PLACEHOLDER);
+        let line: Vec<char> = screen.lines().nth(input).unwrap().chars().collect();
+        // The icon sits two cells from the right edge.
+        assert_eq!(line[line.len() - 2].to_string(), AI_ICON, "{screen}");
+        assert_eq!(
+            tree.handle_mouse(click(30, input as u16)),
+            FileTreeAction::GenerateCommitMessage
+        );
+        // Clicking the text part still focuses the box.
+        assert_eq!(
+            tree.handle_mouse(click(5, input as u16)),
+            FileTreeAction::FocusCommitInput
+        );
+
+        // While a request runs, the box says so and the icon is inert.
+        let (tx, rx) = mpsc::channel();
+        tree.start_ai_message(rx);
+        assert!(tree.has_pending_work());
+        let screen = render(&mut tree, 32, 24);
+        assert!(screen.contains(GENERATING_PLACEHOLDER), "{screen}");
+        assert_eq!(
+            tree.handle_mouse(click(30, input as u16)),
+            FileTreeAction::Handled
+        );
+
+        tx.send(Ok("feat: rename old file".to_string())).unwrap();
+        assert!(tree.poll_background());
+        assert_eq!(tree.commit_message(), "feat: rename old file");
+        assert!(!tree.ai_generating());
+
+        // A failed request leaves the typed message alone.
+        let (tx, rx) = mpsc::channel();
+        tree.start_ai_message(rx);
+        tx.send(Err("model offline".to_string())).unwrap();
+        tree.wait_for_git();
+        assert_eq!(tree.commit_message(), "feat: rename old file");
+    }
+
+    #[test]
+    fn poll_background_reports_landed_status_while_idle() {
+        let dir = repo();
+        let mut tree = FileTree::new(true);
+        tree.set_root(dir.path());
+        // Not rendered yet: nothing to poll.
+        assert!(!tree.poll_background());
+        render(&mut tree, 32, 24);
+        // The first render started `git status`; wait for it to land via polling.
+        let start = Instant::now();
+        while !tree.poll_background() {
+            assert!(
+                start.elapsed() < Duration::from_secs(10),
+                "status never landed"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(tree.git().is_some());
     }
 
     #[test]

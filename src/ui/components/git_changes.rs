@@ -286,6 +286,62 @@ pub fn load_snapshot(root: &Path) -> Option<GitSnapshot> {
     })
 }
 
+/// Staged changes prepared for an AI-written commit message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StagedDiff {
+    /// `git diff --cached --stat` for every staged file.
+    pub stat: String,
+    /// Unified diff of the staged files, without sensitive files, truncated.
+    pub diff: String,
+    /// Staged sensitive files (for example `.env`) whose content was withheld.
+    pub withheld: Vec<String>,
+    pub truncated: bool,
+}
+
+/// Collects the staged diff to send to a model. Content of sensitive files is
+/// never included; they are listed by name only. Fails when nothing is staged.
+pub fn staged_diff_for_ai(root: &Path, max_bytes: usize) -> Result<StagedDiff, String> {
+    let toplevel = run(root, &["rev-parse", "--show-toplevel"])?;
+    let toplevel = PathBuf::from(String::from_utf8_lossy(&toplevel).trim());
+    let names = run(&toplevel, &["diff", "--cached", "--name-only", "-z"])?;
+    let names: Vec<String> = names
+        .split(|b| *b == 0)
+        .filter(|n| !n.is_empty())
+        .map(|n| String::from_utf8_lossy(n).into_owned())
+        .collect();
+    if names.is_empty() {
+        return Err("Nothing staged".to_string());
+    }
+    let (withheld, shareable): (Vec<String>, Vec<String>) = names
+        .into_iter()
+        .partition(|name| crate::tools::permission::is_sensitive_target(&toplevel.join(name)));
+
+    let stat = run(&toplevel, &["diff", "--cached", "--stat", "--no-color"])
+        .map(|out| String::from_utf8_lossy(&out).into_owned())?;
+    let mut diff = String::new();
+    if !shareable.is_empty() {
+        let mut args = vec!["diff", "--cached", "--no-color", "--no-ext-diff", "--"];
+        // `:(literal)` keeps names with glob characters from expanding.
+        let specs: Vec<String> = shareable.iter().map(|n| format!(":(literal){n}")).collect();
+        args.extend(specs.iter().map(String::as_str));
+        diff = String::from_utf8_lossy(&run(&toplevel, &args)?).into_owned();
+    }
+    let truncated = diff.len() > max_bytes;
+    if truncated {
+        let mut cut = max_bytes;
+        while !diff.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        diff.truncate(cut);
+    }
+    Ok(StagedDiff {
+        stat,
+        diff,
+        withheld,
+        truncated,
+    })
+}
+
 /// A git operation started from the panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GitOp {
@@ -483,6 +539,47 @@ u UU N... 100644 100644 100644 100644 aaa bbb ccc both.rs\0\
                     StageState::Partial
                 ),
             ]
+        );
+    }
+
+    #[test]
+    fn staged_diff_withholds_sensitive_files_and_truncates() {
+        let dir = repo();
+        let root = dir.path();
+        assert_eq!(
+            staged_diff_for_ai(&root.join("src"), 10_000).map(|d| d.withheld),
+            Ok(vec![]),
+            "the staged rename counts as staged"
+        );
+        std::fs::write(root.join(".env"), "API_KEY=super-secret-value").unwrap();
+        run_op(
+            root,
+            &GitOp::Stage(vec!["src/main.rs".into(), ".env".into()]),
+        )
+        .unwrap();
+
+        let staged = staged_diff_for_ai(root, 10_000).unwrap();
+        assert_eq!(staged.withheld, [".env"]);
+        assert!(!staged.diff.contains("super-secret-value"));
+        assert!(staged.diff.contains("src/main.rs"));
+        assert!(
+            staged.stat.contains(".env"),
+            "names stay visible in the stat"
+        );
+        assert!(!staged.truncated);
+
+        let short = staged_diff_for_ai(root, 20).unwrap();
+        assert!(short.truncated);
+        assert!(short.diff.len() <= 20);
+    }
+
+    #[test]
+    fn staged_diff_requires_staged_changes() {
+        let dir = repo();
+        run_op(dir.path(), &GitOp::Unstage(vec![".".into()])).unwrap();
+        assert_eq!(
+            staged_diff_for_ai(dir.path(), 1000).unwrap_err(),
+            "Nothing staged"
         );
     }
 

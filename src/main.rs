@@ -2056,6 +2056,11 @@ async fn run_event_loop(
         if app.process_streaming_chunks() {
             needs_redraw = true;
         }
+        // Project panel: git status / commit / push / AI message results and
+        // the periodic tree refresh land here so they show while idle.
+        if app.poll_file_tree() {
+            needs_redraw = true;
+        }
         app.update_animations();
         app.update_terminal_title_signal();
         // Toast expiry also needs exactly one redraw: without it the last

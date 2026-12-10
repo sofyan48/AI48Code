@@ -147,6 +147,7 @@ In a git repository, a **Changes** section below the tree works like a small git
 
 - Each file shows a stage checkbox (`[ ]` unstaged, `[~]` partly staged, `[x]` staged) and its status: `M` modified, `A` added, `U` untracked, `D` deleted, `R` renamed, `!` conflict. Click the checkbox to stage or unstage the file, or the checkbox in the header to stage or unstage everything. Click the file name to insert `@path` into your prompt.
 - Click **Commit message**, type a message, and press Enter (or click **[Commit]**) to commit the staged files. Esc leaves the message box.
+- Click **✦** at the right edge of the message box to have AI write a one-line [Conventional Commits](https://www.conventionalcommits.org/) message from the staged diff. It uses `small_model` when configured, otherwise the active model, and replaces the text in the box so you can edit it before committing. Content of sensitive staged files (such as `.env` or private keys) is never sent, only their names, and large diffs are truncated to about 12 KB.
 - **[Push ↑n]** pushes your commits (`↓n` means the remote is ahead). On a branch without an upstream the button reads **[Publish]** and runs `git push -u origin HEAD`.
 
 Git runs in the background and never prompts in the terminal: if a push needs credentials that are not already available (SSH agent, credential helper), it fails with an error toast instead of hanging. The list refreshes every few seconds.
