@@ -38,8 +38,10 @@ impl MockCompactionProvider {
                 }
                 match listener.accept() {
                     Ok((stream, _)) => {
-                        Self::respond(stream, &recorded, &mut regular_turns)
-                            .map_err(|error| error.to_string())?;
+                        let t0 = Instant::now();
+                        let r = Self::respond(stream, &recorded, &mut regular_turns);
+                        eprintln!("DBGMOCK conn done in {:?}: {:?}", t0.elapsed(), r);
+                        r.map_err(|error| error.to_string())?;
                     }
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                         std::thread::sleep(Duration::from_millis(5));
@@ -67,6 +69,7 @@ impl MockCompactionProvider {
         let mut reader = BufReader::new(stream.try_clone()?);
         let mut request_line = String::new();
         reader.read_line(&mut request_line)?;
+        eprintln!("DBGMOCK request {request_line:?}");
         let mut length = 0;
         loop {
             let mut header = String::new();
