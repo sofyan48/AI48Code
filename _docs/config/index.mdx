@@ -107,6 +107,36 @@ If the provider is listed in `disabled_providers` or left out of `enabled_provid
 }
 ```
 
+## MCP servers
+
+To add a remote server from the TUI, open `/mcp` and choose **+ Add remote server**. Enter a name and URL, then pick how it authenticates:
+
+- **OAuth**: you sign in through your browser after saving. Client ID, client secret, and scope are optional and are only needed if the provider requires a pre-registered client.
+- **Custom headers**: enter `Name: value` pairs separated by `;`. Use `{env:VAR}` to keep secrets out of the file. This writes `"oauth": false`.
+- **None**: no authentication. This also writes `"oauth": false`.
+
+The server is saved to the global config by default; switch **Save to** to use the project config instead. The CLI has the same options: `ai48code mcp add <name> --url <url> [--header K=V] [--no-oauth] [--oauth-client-id ID] [--oauth-client-secret S] [--oauth-scope S] [--global]`.
+
+```jsonc title="ai48code.jsonc"
+{
+  "mcp": {
+    "servers": {
+      "linear": {
+        "type": "remote",
+        "url": "https://mcp.linear.app/mcp",
+        "oauth": { "clientId": "my-client-id", "scope": "read" },
+      },
+      "internal": {
+        "type": "remote",
+        "url": "https://mcp.internal.example/mcp",
+        "headers": { "Authorization": "Bearer {env:INTERNAL_MCP_TOKEN}" },
+        "oauth": false,
+      },
+    },
+  },
+}
+```
+
 ## Terminal UI
 
 Use `tui.compactMode` to explicitly control compact mode and its sticky message header:

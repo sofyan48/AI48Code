@@ -280,6 +280,7 @@ pub enum OverlayFocus {
     ProviderOAuthFlow,
     ApiKeyInput,
     CustomProviderForm,
+    McpServerForm,
     SuggestionsPopup,
     SessionsDialog,
     SessionRenameDialog,
@@ -1011,6 +1012,7 @@ pub struct App {
     pending_chat_message_click: Option<usize>,
     pub api_key_input: crate::ui::components::api_key_input::ApiKeyInput,
     pub custom_provider_form: crate::ui::components::custom_provider_form::CustomProviderForm,
+    pub mcp_server_form: crate::ui::components::mcp_server_form::McpServerForm,
     /// Right-hand project tree panel (`ctrl+x b`, `/tree`).
     pub file_tree: crate::ui::components::file_tree::FileTree,
     provider_oauth_receiver: Option<tokio::sync::mpsc::UnboundedReceiver<ProviderOAuthTaskMessage>>,
@@ -1291,6 +1293,7 @@ impl App {
             pending_chat_message_click: None,
             api_key_input,
             custom_provider_form: Default::default(),
+            mcp_server_form: Default::default(),
             file_tree: file_tree_from_prefs(file_tree_visible, prefs_dao.as_ref()),
             provider_oauth_receiver: None,
             provider_oauth_in_progress: None,
@@ -4710,6 +4713,18 @@ impl App {
                 // The message box owns every key while focused.
                 true
             }
+            OverlayFocus::McpServerForm => {
+                use crate::ui::components::mcp_server_form::McpServerFormAction;
+                match self.mcp_server_form.handle_key_event(key) {
+                    McpServerFormAction::Submitted(submission) => {
+                        self.save_mcp_server(submission);
+                    }
+                    McpServerFormAction::Cancelled => self.show_mcp_dialog(),
+                    // The form owns every key while open.
+                    McpServerFormAction::Continue => {}
+                }
+                true
+            }
             OverlayFocus::CustomProviderForm => {
                 use crate::ui::components::custom_provider_form::CustomProviderFormAction;
                 match self.custom_provider_form.handle_key_event(key) {
@@ -6936,6 +6951,9 @@ impl App {
             }
             (_, OverlayFocus::CustomProviderForm) => {
                 self.custom_provider_form.insert_text(&text);
+            }
+            (_, OverlayFocus::McpServerForm) => {
+                self.mcp_server_form.insert_text(&text);
             }
             (_, OverlayFocus::GitCommitMessage) => {
                 self.file_tree.insert_commit_text(&text);
@@ -10111,6 +10129,120 @@ impl App {
             McpDialogAction::ClearAuth { server_id } => self.clear_mcp_oauth(&server_id),
             McpDialogAction::OpenBrowser => self.open_mcp_browser(),
             McpDialogAction::CopyLink { url } => self.copy_oauth_link(&url),
+            McpDialogAction::AddServer => self.open_mcp_server_form(),
+        }
+    }
+
+    fn open_mcp_server_form(&mut self) {
+        self.mcp_dialog_state.dialog.hide();
+        self.mcp_server_form.show();
+        self.overlay_focus = OverlayFocus::McpServerForm;
+    }
+
+    /// Persists a remote MCP server from the `/mcp` add form, reloads MCP config
+    /// so it connects right away, and starts browser OAuth when chosen.
+    /// Errors keep the form open for correction.
+    fn save_mcp_server(
+        &mut self,
+        submission: crate::ui::components::mcp_server_form::McpServerSubmission,
+    ) {
+        use crate::mcp::add::{AddRequest, OAuthSetting};
+        use crate::ui::components::mcp_server_form::McpServerAuth;
+
+        let name = submission.name.clone();
+        if self.mcp.contains_key(&name) {
+            self.mcp_server_form.set_error(format!(
+                "An MCP server named '{name}' already exists. Choose another name."
+            ));
+            return;
+        }
+
+        let wants_oauth = matches!(submission.auth, McpServerAuth::OAuth { .. });
+        let (header, oauth) = match submission.auth {
+            McpServerAuth::OAuth {
+                client_id,
+                client_secret,
+                scope,
+            } => (
+                Vec::new(),
+                OAuthSetting::Client {
+                    client_id,
+                    client_secret,
+                    scope,
+                },
+            ),
+            McpServerAuth::Headers(headers) => (
+                headers
+                    .into_iter()
+                    .map(|(key, value)| format!("{key}={value}"))
+                    .collect(),
+                OAuthSetting::Disabled,
+            ),
+            McpServerAuth::None => (Vec::new(), OAuthSetting::Disabled),
+        };
+        let cwd = std::path::PathBuf::from(&self.cwd);
+        let request = AddRequest {
+            name: name.clone(),
+            url: Some(submission.url),
+            env: Vec::new(),
+            header,
+            global: submission.global,
+            command: Vec::new(),
+            cwd: Some(cwd.clone()),
+            xdg_config_home: None,
+            oauth,
+        };
+        let config_path = match crate::mcp::add::add_mcp(request) {
+            Ok(path) => path,
+            Err(error) => {
+                self.mcp_server_form.set_error(format!("{error:#}"));
+                return;
+            }
+        };
+
+        let mut mcp_config = match crate::config::ConfigLoader::load_for(&cwd) {
+            Ok(loaded) => loaded.merged_config.mcp,
+            Err(error) => {
+                self.mcp_server_form.set_error(format!(
+                    "Saved to {}, but reloading config failed: {error:#}",
+                    config_path.display()
+                ));
+                return;
+            }
+        };
+        crate::remote_mcp::apply_mcp_overrides(&mut mcp_config, self.prefs_dao.as_ref());
+        if !mcp_config.contains_key(&name) {
+            self.mcp_server_form.set_error(format!(
+                "Saved to {}, but another config file overrides the MCP servers",
+                config_path.display()
+            ));
+            return;
+        }
+        self.mcp = mcp_config;
+        self.mcp_manager = Some(crate::mcp::McpManager::ensure(self.mcp.clone(), cwd));
+        self.refresh_mcp_summary();
+
+        self.mcp_server_form.hide();
+        self.show_mcp_dialog();
+        self.mcp_dialog_state.dialog.select_item_by_key(&name, "");
+
+        let shown_path = crate::config::configuration::display_mcp_config_path(
+            &config_path,
+            &crate::config::configuration::discover_project_root(std::path::Path::new(&self.cwd)),
+        );
+        push_toast(Toast::new(
+            format!("Added MCP server \"{name}\" to {shown_path}"),
+            ToastLevel::Success,
+            None,
+        ));
+
+        let needs_oauth = matches!(
+            self.mcp.get(&name),
+            Some(crate::config::McpServerConfig::Remote(remote))
+                if crate::mcp::oauth::should_use_oauth(remote)
+        );
+        if wants_oauth && needs_oauth {
+            self.begin_mcp_oauth(&name);
         }
     }
 
@@ -13985,6 +14117,10 @@ impl App {
             self.api_key_input.render(f, size, &colors);
         }
 
+        if self.overlay_focus == OverlayFocus::McpServerForm && self.mcp_server_form.is_visible() {
+            self.mcp_server_form.render(f, size, &colors);
+        }
+
         if self.overlay_focus == OverlayFocus::CustomProviderForm
             && self.custom_provider_form.is_visible()
         {
@@ -15173,6 +15309,7 @@ mod tests {
             pending_chat_message_click: None,
             api_key_input: crate::ui::components::api_key_input::ApiKeyInput::new(),
             custom_provider_form: Default::default(),
+            mcp_server_form: Default::default(),
             // Hidden in tests so existing full-width layout assertions hold.
             file_tree: crate::ui::components::file_tree::FileTree::new(false),
             provider_oauth_receiver: None,

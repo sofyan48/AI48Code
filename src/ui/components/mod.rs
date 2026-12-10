@@ -8,6 +8,7 @@ pub mod file_tree;
 pub mod find;
 pub mod git_changes;
 pub mod input;
+pub mod mcp_server_form;
 pub mod popup;
 pub mod status_bar;
 pub mod tree_listing;

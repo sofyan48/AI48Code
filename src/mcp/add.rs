@@ -15,6 +15,50 @@ pub struct AddRequest {
     pub cwd: Option<PathBuf>,
     /// Overrides `XDG_CONFIG_HOME`. `None` uses the ai48code default.
     pub xdg_config_home: Option<PathBuf>,
+    /// OAuth behaviour for remote servers. Ignored for local servers.
+    pub oauth: OAuthSetting,
+}
+
+/// How a remote server authenticates via OAuth, mirroring `mcp.<name>.oauth`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum OAuthSetting {
+    /// Omit `oauth`: discover and sign in through the browser when required.
+    #[default]
+    Auto,
+    /// Write `oauth: false` (static headers or no auth).
+    Disabled,
+    /// Pre-registered client credentials and/or an explicit scope.
+    Client {
+        client_id: Option<String>,
+        client_secret: Option<String>,
+        scope: Option<String>,
+    },
+}
+
+impl OAuthSetting {
+    fn to_value(&self) -> Option<Value> {
+        match self {
+            Self::Auto => None,
+            Self::Disabled => Some(Value::Bool(false)),
+            Self::Client {
+                client_id,
+                client_secret,
+                scope,
+            } => {
+                let mut map = Map::new();
+                for (key, value) in [
+                    ("clientId", client_id),
+                    ("clientSecret", client_secret),
+                    ("scope", scope),
+                ] {
+                    if let Some(value) = value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+                        map.insert(key.to_string(), Value::String(value.to_string()));
+                    }
+                }
+                (!map.is_empty()).then_some(Value::Object(map))
+            }
+        }
+    }
 }
 
 pub fn add_mcp(request: AddRequest) -> Result<PathBuf> {
@@ -36,6 +80,9 @@ pub fn add_mcp(request: AddRequest) -> Result<PathBuf> {
     if !request.header.is_empty() && has_command {
         bail!("--header is only valid for remote MCP servers");
     }
+    if request.oauth != OAuthSetting::Auto && has_command {
+        bail!("OAuth options are only valid for remote MCP servers");
+    }
 
     let server = if let Some(url) = request.url.as_deref() {
         let url = url.trim();
@@ -43,7 +90,7 @@ pub fn add_mcp(request: AddRequest) -> Result<PathBuf> {
             bail!("Invalid URL: {url}");
         }
         let headers = pairs(&request.header, "HTTP header")?;
-        remote_server(url, headers)
+        remote_server(url, headers, request.oauth.to_value())
     } else {
         let environment = pairs(&request.env, "environment variable")?;
         local_server(&request.command, environment)
@@ -104,12 +151,15 @@ fn pairs(entries: &[String], kind: &str) -> Result<Option<Value>> {
     Ok(Some(Value::Object(map)))
 }
 
-fn remote_server(url: &str, headers: Option<Value>) -> Value {
+fn remote_server(url: &str, headers: Option<Value>, oauth: Option<Value>) -> Value {
     let mut map = Map::new();
     map.insert("type".to_string(), Value::String("remote".to_string()));
     map.insert("url".to_string(), Value::String(url.to_string()));
     if let Some(headers) = headers {
         map.insert("headers".to_string(), headers);
+    }
+    if let Some(oauth) = oauth {
+        map.insert("oauth".to_string(), oauth);
     }
     Value::Object(map)
 }
@@ -824,6 +874,7 @@ mod tests {
             command: Vec::new(),
             cwd: Some(dir.to_path_buf()),
             xdg_config_home: Some(xdg.to_path_buf()),
+            oauth: OAuthSetting::Auto,
         }
     }
 
@@ -843,6 +894,33 @@ mod tests {
                 "url": "https://mcp.context7.com/mcp"
             })
         );
+    }
+
+    #[test]
+    fn writes_oauth_settings_for_remote_servers() {
+        let dir = tempfile::tempdir().unwrap();
+        let xdg = tempfile::tempdir().unwrap();
+        let mut request = sample(dir.path(), xdg.path(), false);
+        request.oauth = OAuthSetting::Client {
+            client_id: Some("abc".to_string()),
+            client_secret: Some("  ".to_string()),
+            scope: Some("read write".to_string()),
+        };
+        let path = add_mcp(request).unwrap();
+        let value: Value = json5::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            value["mcp"]["servers"]["context7"]["oauth"],
+            json!({ "clientId": "abc", "scope": "read write" })
+        );
+
+        let mut request = sample(dir.path(), xdg.path(), false);
+        request.header = vec!["X-Api-Key=k=v".to_string()];
+        request.oauth = OAuthSetting::Disabled;
+        add_mcp(request).unwrap();
+        let value: Value = json5::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let server = &value["mcp"]["servers"]["context7"];
+        assert_eq!(server["oauth"], json!(false));
+        assert_eq!(server["headers"], json!({ "X-Api-Key": "k=v" }));
     }
 
     #[test]

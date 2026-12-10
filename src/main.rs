@@ -961,6 +961,18 @@ enum McpCommand {
         /// Write the global config instead of the project config
         #[arg(long)]
         global: bool,
+        /// Disable OAuth for a remote server (static headers or no auth)
+        #[arg(long, conflicts_with_all = ["oauth_client_id", "oauth_client_secret", "oauth_scope"])]
+        no_oauth: bool,
+        /// Pre-registered OAuth client ID for a remote server
+        #[arg(long)]
+        oauth_client_id: Option<String>,
+        /// OAuth client secret for a remote server
+        #[arg(long)]
+        oauth_client_secret: Option<String>,
+        /// OAuth scope(s) to request for a remote server
+        #[arg(long)]
+        oauth_scope: Option<String>,
         /// Local server command, after `--`
         #[arg(last = true, allow_hyphen_values = true, value_name = "COMMAND")]
         command: Vec<String>,
@@ -1192,6 +1204,10 @@ async fn main() -> Result<()> {
                     env,
                     header,
                     global,
+                    no_oauth,
+                    oauth_client_id,
+                    oauth_client_secret,
+                    oauth_scope,
                     command,
                 } => crate::mcp::cli::McpCliCommand::Add(crate::mcp::add::AddRequest {
                     name: name.clone(),
@@ -1202,6 +1218,20 @@ async fn main() -> Result<()> {
                     command: command.clone(),
                     cwd: None,
                     xdg_config_home: None,
+                    oauth: if *no_oauth {
+                        crate::mcp::add::OAuthSetting::Disabled
+                    } else if oauth_client_id.is_some()
+                        || oauth_client_secret.is_some()
+                        || oauth_scope.is_some()
+                    {
+                        crate::mcp::add::OAuthSetting::Client {
+                            client_id: oauth_client_id.clone(),
+                            client_secret: oauth_client_secret.clone(),
+                            scope: oauth_scope.clone(),
+                        }
+                    } else {
+                        crate::mcp::add::OAuthSetting::Auto
+                    },
                 }),
                 McpCommand::Auth { name } => {
                     crate::mcp::cli::McpCliCommand::Auth { name: name.clone() }
@@ -2140,8 +2170,11 @@ mod cli_parse_tests {
                         global,
                         command,
                         env,
+                        no_oauth,
+                        ..
                     },
             }) => {
+                assert!(!no_oauth);
                 assert_eq!(name, "context7");
                 assert_eq!(url.as_deref(), Some("https://mcp.context7.com/mcp"));
                 assert_eq!(header, vec!["CONTEXT7_API_KEY=secret"]);

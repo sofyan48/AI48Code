@@ -17,7 +17,27 @@ pub enum McpDialogAction {
     ClearAuth { server_id: String },
     OpenBrowser,
     CopyLink { url: String },
+    AddServer,
     None,
+}
+
+/// List item that opens the "Add remote MCP server" form.
+pub const ADD_SERVER_ITEM_ID: &str = "__add_remote_mcp__";
+
+fn add_server_item() -> DialogItem {
+    DialogItem {
+        id: ADD_SERVER_ITEM_ID.to_string(),
+        name: "+ Add remote server".to_string(),
+        group: String::new(),
+        description: "Connect via URL with OAuth or headers".to_string(),
+        tip: None,
+        provider_id: String::new(),
+        active: false,
+    }
+}
+
+fn is_add_item(id: &str) -> bool {
+    id == ADD_SERVER_ITEM_ID
 }
 
 #[derive(Debug, Clone)]
@@ -76,6 +96,13 @@ impl McpDialogState {
         }
     }
 
+    fn list_items(&self) -> Vec<DialogItem> {
+        let mut items = Vec::with_capacity(self.servers.len() + 1);
+        items.push(add_server_item());
+        items.extend(self.servers.iter().cloned());
+        items
+    }
+
     pub fn actions_open(&self) -> bool {
         matches!(self.page, McpDialogPage::Actions { .. })
     }
@@ -96,7 +123,7 @@ impl McpDialogState {
         self.servers = rows.into_iter().map(|row| row.item).collect();
         match self.page.clone() {
             McpDialogPage::List => {
-                self.dialog.set_items_preserve_ui(self.servers.clone());
+                self.dialog.set_items_preserve_ui(self.list_items());
                 self.apply_list_chrome();
             }
             McpDialogPage::Actions { server_id } => {
@@ -123,7 +150,7 @@ impl McpDialogState {
         self.page = McpDialogPage::List;
         self.auth_url = None;
         self.apply_list_chrome();
-        self.dialog.set_items(self.servers.clone());
+        self.dialog.set_items(self.list_items());
         self.dialog.restore_search_query(query);
         if let Some(id) = selected {
             self.dialog.select_item_by_key(&id, "");
@@ -252,10 +279,23 @@ impl McpDialogState {
     fn toggle_selected(&self) -> McpDialogAction {
         self.dialog
             .get_selected()
+            .filter(|item| !is_add_item(&item.id))
             .map(|item| McpDialogAction::Toggle {
                 server_id: item.id.clone(),
             })
             .unwrap_or(McpDialogAction::None)
+    }
+
+    /// Enter/click on a list row: open the add form or that server's actions.
+    fn activate_selected(&mut self) -> McpDialogAction {
+        let Some(id) = self.dialog.get_selected().map(|item| item.id.clone()) else {
+            return McpDialogAction::None;
+        };
+        if is_add_item(&id) {
+            return McpDialogAction::AddServer;
+        }
+        self.open_actions(id);
+        McpDialogAction::None
     }
 
     fn selected_menu_action(&mut self) -> McpDialogAction {
@@ -476,16 +516,7 @@ pub fn handle_mcp_dialog_key_event(
         KeyCode::Char(' ') if event.modifiers == KeyModifiers::NONE => {
             dialog_state.toggle_selected()
         }
-        KeyCode::Enter => {
-            if let Some(id) = dialog_state
-                .dialog
-                .get_selected()
-                .map(|item| item.id.clone())
-            {
-                dialog_state.open_actions(id);
-            }
-            McpDialogAction::None
-        }
+        KeyCode::Enter => dialog_state.activate_selected(),
         _ => {
             dialog_state.dialog.handle_key_event(event);
             McpDialogAction::None
@@ -520,14 +551,7 @@ pub fn handle_mcp_dialog_mouse_event(
     if dialog_state.actions_open() || dialog_state.auth_open() {
         return dialog_state.selected_menu_action();
     }
-    if let Some(id) = dialog_state
-        .dialog
-        .get_selected()
-        .map(|item| item.id.clone())
-    {
-        dialog_state.open_actions(id);
-    }
-    McpDialogAction::None
+    dialog_state.activate_selected()
 }
 
 #[cfg(test)]
@@ -554,7 +578,35 @@ mod tests {
         let mut state =
             init_mcp_dialog("MCP", vec![server("sentry", true), server("local", false)]);
         state.dialog.show();
+        // Skip the leading "Add remote server" row.
+        handle_mcp_dialog_key_event(&mut state, key(KeyCode::Down));
         state
+    }
+
+    #[test]
+    fn add_row_opens_the_form_and_ignores_toggle() {
+        let mut state = init_mcp_dialog("MCP", vec![server("sentry", true)]);
+        state.dialog.show();
+        assert_eq!(
+            state.dialog.get_selected().map(|item| item.id.as_str()),
+            Some(ADD_SERVER_ITEM_ID)
+        );
+        assert_eq!(
+            handle_mcp_dialog_key_event(&mut state, key(KeyCode::Char(' '))),
+            McpDialogAction::None
+        );
+        assert_eq!(
+            handle_mcp_dialog_key_event(&mut state, key(KeyCode::Enter)),
+            McpDialogAction::AddServer
+        );
+        assert!(!state.actions_open());
+
+        let mut empty = init_mcp_dialog("MCP", vec![]);
+        empty.dialog.show();
+        assert_eq!(
+            handle_mcp_dialog_key_event(&mut empty, key(KeyCode::Enter)),
+            McpDialogAction::AddServer
+        );
     }
 
     #[test]
