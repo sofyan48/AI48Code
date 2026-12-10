@@ -12,6 +12,49 @@ pub fn handle_exit<'a>(
     Box::pin(async { CommandResult::Success("Exiting...".to_string()) })
 }
 
+pub fn handle_graphify<'a>(
+    parsed: &'a ParsedCommand,
+    _sm: &'a mut SessionManager,
+) -> Pin<Box<dyn std::future::Future<Output = CommandResult> + Send + 'a>> {
+    Box::pin(async move {
+        match run_graphify_command(&parsed.args.join(" ")).await {
+            Ok(output) => CommandResult::Success(output),
+            Err(err) => CommandResult::Error(err.to_string()),
+        }
+    })
+}
+
+async fn run_graphify_command(query: &str) -> anyhow::Result<String> {
+    use crate::tools::{GraphifyTool, ToolContext, ToolHandler};
+
+    let loaded = crate::config::ConfigLoader::load()?;
+    let config = &loaded.merged_config.graphify;
+    anyhow::ensure!(
+        config.is_enabled(),
+        "Graphify is disabled in your AI48Code config."
+    );
+    let tool = GraphifyTool::detect(config).ok_or_else(|| {
+        anyhow::anyhow!(
+            "Graphify executable '{}' was not found. Install graphifyy or set graphify.command.",
+            config.command()
+        )
+    })?;
+    let ctx = ToolContext::from_cancel_token("", "", "", tokio_util::sync::CancellationToken::new())
+        .with_workdir(loaded.project_root);
+    let built = tool.ensure_index(&ctx).await?;
+    let params = if query.trim().is_empty() {
+        serde_json::json!({"action": "god_nodes", "top": 10})
+    } else {
+        serde_json::json!({"action": "query", "query": query})
+    };
+    let result = tool.execute(params, &ctx).await?;
+    if built {
+        Ok(format!("Created a local Graphify code index.\n\n{}", result.output))
+    } else {
+        Ok(result.output)
+    }
+}
+
 pub fn handle_status<'a>(
     parsed: &'a ParsedCommand,
     _sm: &'a mut SessionManager,
@@ -1172,6 +1215,14 @@ pub fn register_all_commands(registry: &mut Registry) {
         description: "Toggle the project folder tree on the right (ctrl+x b)".to_string(),
         handler: handle_tree,
         hidden_tokens: vec!["sidebar".to_string(), "files".to_string()],
+        chat_only: false,
+    });
+
+    registry.register(Command {
+        name: "graphify".to_string(),
+        description: "Build the local code index if needed, then show an overview or query it".to_string(),
+        handler: handle_graphify,
+        hidden_tokens: vec![],
         chat_only: false,
     });
 

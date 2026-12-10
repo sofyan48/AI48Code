@@ -349,17 +349,73 @@ impl GraphifyTool {
         Ok(Invocation { action, args })
     }
 
+    pub(crate) async fn ensure_index(&self, ctx: &ToolContext) -> Result<bool, ToolError> {
+        let workdir = ctx.workdir();
+        let graph = graph_path(&self.config, workdir);
+        if graph.is_file() {
+            return Ok(false);
+        }
+        if graph != workdir.join(GraphifyConfig::DEFAULT_GRAPH) {
+            return Err(ToolError::NotFound(format!(
+                "Graphify cannot create an index at the custom path {}. Automatic indexing uses {}.",
+                graph.display(),
+                GraphifyConfig::DEFAULT_GRAPH
+            )));
+        }
+        if graph.symlink_metadata().is_ok() || graph.parent().is_some_and(Path::is_symlink) {
+            return Err(ToolError::Execution(format!(
+                "Graphify cannot create an index at {}: the destination is not a regular workspace output path.",
+                graph.display()
+            )));
+        }
+
+        let mut command = Command::new(&self.binary);
+        command
+            .args(["update", "."])
+            .current_dir(workdir)
+            .env_remove("GRAPHIFY_OUT")
+            .env_remove("GRAPHIFY_FORCE");
+        if graph.with_file_name("graph.html").symlink_metadata().is_err() {
+            command.env("GRAPHIFY_VIZ_NODE_LIMIT", "0");
+        }
+        let output = self
+            .run_command(command, "update", UPDATE_TIMEOUT, ctx)
+            .await?;
+        if !graph.is_file() {
+            return Err(ToolError::Execution(format!(
+                "Graphify did not produce an index at {}. {}",
+                graph.display(),
+                cap_output(&output)
+            )));
+        }
+        Ok(true)
+    }
+
     async fn run(
         &self,
         invocation: &Invocation,
         workdir: &Path,
         ctx: &ToolContext,
     ) -> Result<String, ToolError> {
-        let timeout = Duration::from_secs(self.config.timeout_secs());
         let mut command = Command::new(&self.binary);
+        command.args(&invocation.args).current_dir(workdir);
+        self.run_command(
+            command,
+            invocation.action.label(),
+            Duration::from_secs(self.config.timeout_secs()),
+            ctx,
+        )
+        .await
+    }
+
+    async fn run_command(
+        &self,
+        mut command: Command,
+        label: &str,
+        timeout: Duration,
+        ctx: &ToolContext,
+    ) -> Result<String, ToolError> {
         command
-            .args(&invocation.args)
-            .current_dir(workdir)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -369,7 +425,6 @@ impl GraphifyTool {
             ToolError::Execution(format!("Failed to start {}: {err}", self.binary.display()))
         })?;
 
-        let label = invocation.action.label();
         let output = tokio::select! {
             result = tokio::time::timeout(timeout, child.wait_with_output()) => match result {
                 Ok(Ok(output)) => output,
@@ -422,8 +477,8 @@ impl ToolHandler for GraphifyTool {
                  AMBIGUOUS are hints, not facts. Answer only from what the graph and source show.\n\
                  4. After answering from the graph, action=save_result with outcome useful, dead_end, or \
                  corrected so future sessions learn.\n\n\
-                 The graph refreshes automatically after file edits. If the project has no graph, the tool \
-                 says so; suggest the user run `graphify .` to build one.",
+                 If the project has no graph, ask the user to run `/graphify` in AI48Code or \
+                 `graphify update .` from the project root to create the local code index.",
             ),
             parameters: Vec::new(),
             input_schema: Some(Self::input_schema()),
@@ -446,7 +501,7 @@ impl ToolHandler for GraphifyTool {
         let invocation = self.build_invocation(&params, &graph)?;
         if !graph.is_file() {
             return Err(ToolError::NotFound(format!(
-                "No graphify graph at {}. Build one with `graphify .` (or `graphify update .` for code only) in the project root.",
+                "No Graphify index at {}. Run `/graphify` in AI48Code or `graphify update .` from the project root to create it.",
                 graph.display()
             )));
         }
@@ -756,7 +811,61 @@ mod tests {
             .await
             .unwrap_err()
             .to_string();
-        assert!(err.contains("graphify ."), "{err}");
+        assert!(err.contains("/graphify"), "{err}");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn slash_index_creation_runs_once_before_querying() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let binary = dir.path().join("graphify");
+        std::fs::write(
+            &binary,
+            "#!/bin/sh\ncase \"$1\" in\n  update) test \"$2\" = . && mkdir graphify-out && printf '{}' > graphify-out/graph.json;;\n  god-nodes) test -f graphify-out/graph.json && echo 'KnownSymbol';;\n  *) exit 1;;\nesac\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let tool = GraphifyTool::new(binary, GraphifyConfig::default());
+        let ctx = ToolContext::from_cancel_token(
+            "s",
+            "m",
+            "plan",
+            tokio_util::sync::CancellationToken::new(),
+        )
+        .with_workdir(dir.path());
+
+        assert!(tool.ensure_index(&ctx).await.unwrap());
+        assert!(!tool.ensure_index(&ctx).await.unwrap());
+        let result = tool
+            .execute(json!({"action": "god_nodes", "top": 5}), &ctx)
+            .await
+            .unwrap();
+        assert_eq!(result.output, "KnownSymbol");
+    }
+
+    #[tokio::test]
+    async fn slash_index_creation_does_not_build_at_a_custom_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = GraphifyTool::new(
+            "unused",
+            GraphifyConfig {
+                graph: Some("elsewhere/kg.json".into()),
+                ..Default::default()
+            },
+        );
+        let ctx = ToolContext::from_cancel_token(
+            "s",
+            "m",
+            "plan",
+            tokio_util::sync::CancellationToken::new(),
+        )
+        .with_workdir(dir.path());
+
+        let err = tool.ensure_index(&ctx).await.unwrap_err();
+        assert!(err.to_string().contains("custom path"), "{err}");
+        assert!(!dir.path().join("graphify-out").exists());
     }
 
     #[test]
