@@ -150,6 +150,20 @@ In a git repository, a **Changes** section below the tree works like a small git
 - Click **✦** at the right edge of the message box to have AI write a one-line [Conventional Commits](https://www.conventionalcommits.org/) message from the staged diff. It uses `small_model` when configured, otherwise the active model, and replaces the text in the box so you can edit it before committing. Content of sensitive staged files (such as `.env` or private keys) is never sent, only their names, and large diffs are truncated to about 12 KB.
 - **[Push ↑n]** pushes your commits (`↓n` means the remote is ahead). On a branch without an upstream the button reads **[Publish]** and runs `git push -u origin HEAD`.
 
+A hint line above the buttons always says what to do next (stage, write a message, commit, push).
+
+Prefer the keyboard? Press `Ctrl+X v` (or run `/git`, or "Git: Stage, Commit, Push" in the command palette) to drive the Changes section:
+
+| Key                 | Action                                                     |
+| ------------------- | ---------------------------------------------------------- |
+| `↑` / `↓` (`k`/`j`) | Select a file                                              |
+| `Space`             | Stage or unstage the selected file                         |
+| `a`                 | Stage or unstage everything                                |
+| `c` or `Enter`      | Write the commit message (`Enter` commits, `Esc` goes back) |
+| `g`                 | ✦ Write the message with AI                                |
+| `p`                 | Push (or publish the branch)                               |
+| `Esc`               | Leave git mode                                             |
+
 Git runs in the background and never prompts in the terminal: if a push needs credentials that are not already available (SSH agent, credential helper), it fails with an error toast instead of hanging. The list refreshes every few seconds.
 
 ---

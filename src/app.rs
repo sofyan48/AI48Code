@@ -267,6 +267,8 @@ pub enum OverlayFocus {
     None,
     /// Typing into the project panel's git commit message box.
     GitCommitMessage,
+    /// Keyboard mode for the project panel's git Changes section (`ctrl+x v`).
+    GitPanel,
     AgentsDialog,
     ModelsDialog,
     VariantsDialog,
@@ -3880,14 +3882,71 @@ impl App {
     fn blur_commit_input(&mut self) {
         self.file_tree.set_commit_focus(false);
         if self.overlay_focus == OverlayFocus::GitCommitMessage {
+            // Back to keyboard mode when the message box was opened from it.
+            self.overlay_focus = if self.file_tree.panel_focused() {
+                OverlayFocus::GitPanel
+            } else {
+                OverlayFocus::None
+            };
+        }
+    }
+
+    fn exit_git_panel(&mut self) {
+        self.file_tree.set_commit_focus(false);
+        self.file_tree.set_panel_focus(false);
+        if matches!(
+            self.overlay_focus,
+            OverlayFocus::GitPanel | OverlayFocus::GitCommitMessage
+        ) {
             self.overlay_focus = OverlayFocus::None;
         }
+    }
+
+    /// `ctrl+x v` / `/git`: drive the Changes section with the keyboard.
+    /// Shows the panel first when hidden; pressing it again leaves the mode.
+    fn toggle_git_panel(&mut self) {
+        if matches!(
+            self.overlay_focus,
+            OverlayFocus::GitPanel | OverlayFocus::GitCommitMessage
+        ) {
+            self.exit_git_panel();
+            return;
+        }
+        if !self.file_tree.visible {
+            self.toggle_file_tree();
+        }
+        let warn = |message: &str| {
+            push_toast(Toast::new(
+                message,
+                ToastLevel::Warning,
+                Some(std::time::Duration::from_secs(4)),
+            ));
+        };
+        if self.last_frame_size.width > 0 && self.file_tree.split(self.last_frame_size).1.is_none()
+        {
+            warn("Widen the terminal (92+ columns) to use the git panel");
+            return;
+        }
+        if self.file_tree.git().is_none()
+            && !self.file_tree.has_pending_work()
+            && self.file_tree.root().is_some()
+        {
+            warn("Not a git repository");
+            return;
+        }
+        if matches!(self.overlay_focus, OverlayFocus::SuggestionsPopup) {
+            clear_suggestions(&mut self.suggestions_popup_state);
+        } else if self.overlay_focus != OverlayFocus::None {
+            return;
+        }
+        self.overlay_focus = OverlayFocus::GitPanel;
+        self.file_tree.set_panel_focus(true);
     }
 
     fn toggle_file_tree(&mut self) {
         let visible = self.file_tree.toggle();
         if !visible {
-            self.blur_commit_input();
+            self.exit_git_panel();
         }
         if let Ok(dao) = crate::persistence::PrefsDAO::new() {
             let _ = dao.set_json_pref(FILE_TREE_VISIBLE_PREF, &serde_json::Value::Bool(visible));
@@ -4427,6 +4486,19 @@ impl App {
                     crate::ui::components::api_key_input::InputAction::Continue => false,
                 }
             }
+            OverlayFocus::GitPanel => {
+                use crate::ui::components::file_tree::PanelKeyAction;
+                match self.file_tree.handle_panel_key(key) {
+                    PanelKeyAction::Continue => {}
+                    PanelKeyAction::Exit => self.exit_git_panel(),
+                    PanelKeyAction::FocusCommitInput => {
+                        self.overlay_focus = OverlayFocus::GitCommitMessage;
+                        self.file_tree.set_commit_focus(true);
+                    }
+                    PanelKeyAction::GenerateCommitMessage => self.generate_commit_message(),
+                }
+                true
+            }
             OverlayFocus::GitCommitMessage => {
                 use crate::ui::components::file_tree::CommitKeyAction;
                 if self.file_tree.handle_commit_key(key) == CommitKeyAction::Blur {
@@ -4878,6 +4950,10 @@ impl App {
                     crate::views::which_key::WhichKeyAction::NextChild => {
                         self.overlay_focus = OverlayFocus::None;
                         let _ = self.switch_child_session(1);
+                    }
+                    crate::views::which_key::WhichKeyAction::ToggleGitPanel => {
+                        self.overlay_focus = OverlayFocus::None;
+                        self.toggle_git_panel();
                     }
                     crate::views::which_key::WhichKeyAction::ToggleFileTree => {
                         self.overlay_focus = OverlayFocus::None;
@@ -5700,6 +5776,18 @@ impl App {
             return;
         }
 
+        // Clicking outside the panel leaves git keyboard mode entirely.
+        if matches!(
+            self.overlay_focus,
+            OverlayFocus::GitPanel | OverlayFocus::GitCommitMessage
+        ) && matches!(mouse.kind, MouseEventKind::Down(_))
+            && !self
+                .file_tree
+                .contains(Position::new(mouse.column, mouse.row))
+        {
+            self.exit_git_panel();
+        }
+
         // A click anywhere but the commit message box releases its focus;
         // the click itself is then handled normally.
         if self.overlay_focus == OverlayFocus::GitCommitMessage
@@ -5714,7 +5802,10 @@ impl App {
         // Project panel (right side). Only when no other overlay owns the mouse.
         if matches!(
             self.overlay_focus,
-            OverlayFocus::None | OverlayFocus::SuggestionsPopup | OverlayFocus::GitCommitMessage
+            OverlayFocus::None
+                | OverlayFocus::SuggestionsPopup
+                | OverlayFocus::GitCommitMessage
+                | OverlayFocus::GitPanel
         ) {
             use crate::ui::components::file_tree::FileTreeAction;
             match self.file_tree.handle_mouse(mouse) {
@@ -6941,6 +7032,10 @@ impl App {
                         self.set_compact_mode(enabled);
                     }
                     CommandPaletteAppAction::OpenStorage => self.open_storage_dialog(),
+                    CommandPaletteAppAction::FocusGitPanel => {
+                        self.overlay_focus = OverlayFocus::None;
+                        self.toggle_git_panel();
+                    }
                     CommandPaletteAppAction::SetFileTreeVisible(visible) => {
                         if self.file_tree.visible != visible {
                             self.toggle_file_tree();
@@ -7880,6 +7975,10 @@ impl App {
                     }
                     return;
                 }
+                if parsed.name == "git" {
+                    self.toggle_git_panel();
+                    return;
+                }
                 if parsed.name == "tree" {
                     self.toggle_file_tree();
                     return;
@@ -8135,6 +8234,10 @@ impl App {
             } else {
                 self.compact_current_session().await;
             }
+            return;
+        }
+        if parsed.name == "git" {
+            self.toggle_git_panel();
             return;
         }
         if parsed.name == "tree" {
@@ -13359,9 +13462,14 @@ impl App {
         // Main views render left of the optional project tree; centered
         // dialogs and toasts still use the full frame (`size`).
         let (main_area, tree_area) = self.file_tree.split(size);
-        if tree_area.is_none() && self.overlay_focus == OverlayFocus::GitCommitMessage {
+        if tree_area.is_none()
+            && matches!(
+                self.overlay_focus,
+                OverlayFocus::GitCommitMessage | OverlayFocus::GitPanel
+            )
+        {
             // Panel hidden (narrow terminal): never type into an invisible box.
-            self.blur_commit_input();
+            self.exit_git_panel();
         }
 
         // Solid canvas when transparency is off. Color::Reset (transparent on)
@@ -14409,6 +14517,44 @@ mod tests {
         assert!(
             matches!(control_rx.try_recv().unwrap(), crate::tools::TerminalSessionControl::Input(bytes) if bytes == b"\r")
         );
+    }
+
+    #[test]
+    fn git_panel_keyboard_mode_enters_and_leaves_cleanly() {
+        use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        use ratatui::{backend::TestBackend, Terminal};
+        let dir = crate::ui::components::git_changes::test_support::repo();
+        let mut app = test_app();
+        app.cwd = dir.path().to_string_lossy().into_owned();
+        app.file_tree = crate::ui::components::file_tree::FileTree::new(true);
+        let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        app.file_tree.wait_for_git();
+        terminal.draw(|frame| app.render(frame)).unwrap();
+
+        app.toggle_git_panel();
+        assert_eq!(app.overlay_focus, OverlayFocus::GitPanel);
+        assert!(app.file_tree.panel_focused());
+
+        let key = |code| KeyEvent::new(code, KeyModifiers::NONE);
+        // c opens the message box; typing never reaches the chat input.
+        app.handle_keys(key(KeyCode::Char('c')));
+        assert_eq!(app.overlay_focus, OverlayFocus::GitCommitMessage);
+        app.handle_keys(key(KeyCode::Char('x')));
+        assert_eq!(app.file_tree.commit_message(), "x");
+        assert_eq!(app.input.get_text(), "");
+        // Esc returns to keyboard mode, a second Esc leaves it.
+        app.handle_keys(key(KeyCode::Esc));
+        assert_eq!(app.overlay_focus, OverlayFocus::GitPanel);
+        app.handle_keys(key(KeyCode::Esc));
+        assert_eq!(app.overlay_focus, OverlayFocus::None);
+        assert!(!app.file_tree.panel_focused());
+
+        // Toggling again enters; hiding the tree leaves the mode.
+        app.toggle_git_panel();
+        assert_eq!(app.overlay_focus, OverlayFocus::GitPanel);
+        app.toggle_file_tree();
+        assert_eq!(app.overlay_focus, OverlayFocus::None);
     }
 
     #[test]

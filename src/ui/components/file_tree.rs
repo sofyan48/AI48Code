@@ -36,8 +36,8 @@ pub const MIN_MAIN_WIDTH: u16 = 60;
 const REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 const MAX_ENTRIES_PER_DIR: usize = 1000;
 const SCROLL_STEP: usize = 3;
-/// Header + at least one row + message box + buttons.
-const MIN_CHANGES_HEIGHT: u16 = 4;
+/// Header + at least one row + message box + hint + buttons.
+const MIN_CHANGES_HEIGHT: u16 = 5;
 const COMMIT_PLACEHOLDER: &str = "Commit message";
 const GENERATING_PLACEHOLDER: &str = "Writing message…";
 /// Icon of the "write commit message with AI" button.
@@ -64,6 +64,18 @@ pub enum FileTreeAction {
     /// The commit message box was clicked; route keyboard input to it.
     FocusCommitInput,
     /// The ✦ button was clicked; ask a model to write the commit message.
+    GenerateCommitMessage,
+}
+
+/// Result of a key press while the git panel has keyboard focus.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PanelKeyAction {
+    Continue,
+    /// Leave keyboard mode (Esc / q).
+    Exit,
+    /// Start typing the commit message.
+    FocusCommitInput,
+    /// ✦: ask a model to write the commit message.
     GenerateCommitMessage,
 }
 
@@ -114,6 +126,9 @@ pub struct FileTree {
     commit_message: String,
     commit_focused: bool,
     ai_job: Option<AiMessageJob>,
+    /// Keyboard mode (`ctrl+x v`): arrows select a change, keys act on it.
+    panel_focused: bool,
+    selected: usize,
 }
 
 impl Default for FileTree {
@@ -143,6 +158,8 @@ impl FileTree {
             commit_message: String::new(),
             commit_focused: false,
             ai_job: None,
+            panel_focused: false,
+            selected: 0,
         }
     }
 
@@ -154,6 +171,7 @@ impl FileTree {
             self.rows_area = None;
             self.changes_layout = ChangesLayout::default();
             self.commit_focused = false;
+            self.panel_focused = false;
         }
         self.visible
     }
@@ -186,6 +204,105 @@ impl FileTree {
 
     pub fn commit_message(&self) -> &str {
         &self.commit_message
+    }
+
+    pub fn set_panel_focus(&mut self, focused: bool) {
+        self.panel_focused = focused;
+        self.clamp_selection();
+    }
+
+    pub fn panel_focused(&self) -> bool {
+        self.panel_focused
+    }
+
+    /// Whether the Changes section is on screen (git repo, panel tall enough).
+    pub fn changes_visible(&self) -> bool {
+        self.changes_layout.list.is_some()
+    }
+
+    fn clamp_selection(&mut self) {
+        let len = self.git.as_ref().map_or(0, |g| g.changes.len());
+        self.selected = self.selected.min(len.saturating_sub(1));
+        // Keep the selection inside the visible window.
+        let height = self
+            .changes_layout
+            .list
+            .map_or(1, |a| a.height.max(1) as usize);
+        if self.selected < self.changes_scroll {
+            self.changes_scroll = self.selected;
+        } else if self.selected >= self.changes_scroll + height {
+            self.changes_scroll = self.selected + 1 - height;
+        }
+    }
+
+    pub fn handle_panel_key(&mut self, key: KeyEvent) -> PanelKeyAction {
+        if key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+        {
+            return PanelKeyAction::Continue;
+        }
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') => return PanelKeyAction::Exit,
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.selected = self.selected.saturating_sub(1);
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.selected = self.selected.saturating_add(1);
+            }
+            KeyCode::Home => self.selected = 0,
+            KeyCode::End => self.selected = usize::MAX,
+            KeyCode::Char(' ') => self.toggle_stage(self.selected),
+            KeyCode::Char('a') => self.toggle_stage_all(),
+            KeyCode::Char('c') | KeyCode::Enter => return PanelKeyAction::FocusCommitInput,
+            KeyCode::Char('g') => return PanelKeyAction::GenerateCommitMessage,
+            KeyCode::Char('p') => self.push(),
+            _ => {}
+        }
+        self.clamp_selection();
+        PanelKeyAction::Continue
+    }
+
+    /// What to do next, shown above the buttons. Keyboard mode names keys;
+    /// otherwise it names what to click.
+    fn next_step_hint(&self) -> String {
+        let Some(git) = &self.git else {
+            return String::new();
+        };
+        let keys = self.panel_focused || self.commit_focused;
+        if self.ai_job.is_some() {
+            return "✦ writing message…".to_string();
+        }
+        if let Some((op, _)) = &self.op_job {
+            return op.label().to_string();
+        }
+        let staged = git.staged_count();
+        let has_message = !self.commit_message.trim().is_empty();
+        let push_hint = |n: u32| {
+            if keys {
+                format!("p: push ↑{n}")
+            } else {
+                format!("click [Push ↑{n}]")
+            }
+        };
+        if git.changes.is_empty() {
+            return match (git.upstream.is_some(), git.ahead) {
+                (true, 0) => "All clean".to_string(),
+                (true, n) => format!("Next: {}", push_hint(n)),
+                (false, _) if keys => "Next: p: publish branch".to_string(),
+                (false, _) => "Next: click [Publish]".to_string(),
+            };
+        }
+        match (staged, has_message, keys) {
+            (0, _, true) => "1. space: stage file · a: all".to_string(),
+            (0, _, false) => "1. tick [ ] to stage files".to_string(),
+            (_, false, true) if self.commit_focused => "2. type message · Enter".to_string(),
+            (_, false, true) => "2. c: write msg · g: ✦ AI".to_string(),
+            (_, false, false) => "2. write message or click ✦".to_string(),
+            (_, true, true) if self.commit_focused => "3. Enter: commit".to_string(),
+            (_, true, true) => "3. c then Enter: commit".to_string(),
+            (_, true, false) => "3. click [Commit]".to_string(),
+        }
     }
 
     pub fn root(&self) -> Option<&Path> {
@@ -299,6 +416,9 @@ impl FileTree {
         if self.root.as_deref() == Some(root.as_path()) {
             self.git = snapshot;
             self.clamp_changes_scroll();
+            if self.panel_focused {
+                self.clamp_selection();
+            }
         }
     }
 
@@ -398,7 +518,7 @@ impl FileTree {
 
     /// Blocks until background git work finishes. Test helper.
     #[cfg(test)]
-    fn wait_for_git(&mut self) {
+    pub(crate) fn wait_for_git(&mut self) {
         if let Some(rx) = self.ai_job.take() {
             if let Ok(result) = rx.recv() {
                 self.finish_ai_message(result);
@@ -776,8 +896,8 @@ impl FileTree {
         if body.height < MIN_CHANGES_HEIGHT + 2 {
             return (body, None);
         }
-        // header + rows + message box + buttons
-        let wanted = git.changes.len().max(1) as u16 + 3;
+        // header + rows + message box + hint + buttons
+        let wanted = git.changes.len().max(1) as u16 + 4;
         let cap = (body.height / 2).max(MIN_CHANGES_HEIGHT);
         let height = wanted.min(cap);
         let tree = Rect {
@@ -802,10 +922,11 @@ impl FileTree {
         let header_area = row(0);
         let list = Rect {
             y: section.y + 1,
-            height: section.height - 3,
+            height: section.height - 4,
             ..section
         };
-        let input_area = row(section.height - 2);
+        let input_area = row(section.height - 3);
+        let hint_area = row(section.height - 2);
         let buttons_area = row(section.height - 1);
         self.changes_layout = ChangesLayout {
             header_checkbox: Some(Rect {
@@ -847,7 +968,16 @@ impl FileTree {
             Paragraph::new(Line::from(vec![
                 Span::styled("─ ", weak_bold),
                 Span::styled(all.checkbox(), checkbox_style(all, colors)),
-                Span::styled(label, weak_bold),
+                Span::styled(
+                    label,
+                    if self.panel_focused {
+                        Style::default()
+                            .fg(colors.primary)
+                            .add_modifier(Modifier::BOLD)
+                    } else {
+                        weak_bold
+                    },
+                ),
                 Span::styled("─".repeat(width.saturating_sub(used)), weak_bold),
             ])),
             header_area,
@@ -871,7 +1001,8 @@ impl FileTree {
                 .skip(self.changes_scroll)
                 .take(list.height as usize)
                 .map(|(index, change)| {
-                    let hovered = self.changes_hover == Some(index);
+                    let hovered = self.changes_hover == Some(index)
+                        || (self.panel_focused && self.selected == index);
                     let bg = |style: Style| {
                         if hovered {
                             style.bg(colors.background_element)
@@ -958,6 +1089,17 @@ impl FileTree {
                 input_area.y,
             ));
         }
+
+        // Next-step hint.
+        f.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                truncate(&format!(" {}", self.next_step_hint()), width),
+                Style::default()
+                    .fg(colors.info)
+                    .add_modifier(Modifier::ITALIC),
+            ))),
+            hint_area,
+        );
 
         // Buttons: [Commit] [Push ↑2↓1] branch   (or the running op label)
         if let Some((op, _)) = &self.op_job {
@@ -1331,8 +1473,9 @@ mod tests {
         assert!(lines[header + 2].contains("[x] R renamed.txt"), "{screen}");
         assert!(lines[header + 3].contains("[ ] M src/main.rs"), "{screen}");
         assert!(lines[header + 5].contains(COMMIT_PLACEHOLDER), "{screen}");
+        assert!(lines[header + 6].contains("2. write message"), "{screen}");
         assert!(
-            lines[header + 6].contains("[Commit] [Publish] main"),
+            lines[header + 7].contains("[Commit] [Publish] main"),
             "{screen}"
         );
         // Tree entries sit above the section.
@@ -1510,6 +1653,98 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert!(tree.git().is_some());
+    }
+
+    #[test]
+    fn keyboard_mode_walks_through_stage_message_and_commit() {
+        let dir = repo();
+        let mut tree = FileTree::new(true);
+        tree.set_root(dir.path());
+        settle(&mut tree, 32, 26);
+        tree.set_panel_focus(true);
+        let press = |tree: &mut FileTree, code| tree.handle_panel_key(key(code));
+
+        // Unstage everything so the flow starts at step 1.
+        assert_eq!(
+            press(&mut tree, KeyCode::Char('a')),
+            PanelKeyAction::Continue
+        );
+        settle(&mut tree, 32, 26);
+        if tree.git().unwrap().staged_count() > 0 {
+            press(&mut tree, KeyCode::Char('a'));
+        }
+        let screen = settle(&mut tree, 32, 26);
+        assert_eq!(tree.git().unwrap().staged_count(), 0);
+        assert!(screen.contains("1. space: stage file"), "{screen}");
+
+        // Unstaging the rename splits it into `D old.txt` + `A renamed.txt`
+        // (plain git behavior), so find src/main.rs instead of assuming a row.
+        let target = tree
+            .git()
+            .unwrap()
+            .changes
+            .iter()
+            .position(|c| c.rel == "src/main.rs")
+            .unwrap();
+        press(&mut tree, KeyCode::Down);
+        for _ in 1..target {
+            press(&mut tree, KeyCode::Char('j'));
+        }
+        assert_eq!(tree.selected, target);
+        press(&mut tree, KeyCode::Char(' '));
+        let screen = settle(&mut tree, 32, 26);
+        assert!(screen.contains("[x] M src/main.rs"), "{screen}");
+        assert!(screen.contains("2. c: write msg · g: ✦ AI"), "{screen}");
+
+        // Moving past the end clamps to the last row.
+        for _ in 0..10 {
+            press(&mut tree, KeyCode::Down);
+        }
+        assert_eq!(tree.selected, tree.git().unwrap().changes.len() - 1);
+
+        assert_eq!(
+            press(&mut tree, KeyCode::Char('g')),
+            PanelKeyAction::GenerateCommitMessage
+        );
+        assert_eq!(
+            press(&mut tree, KeyCode::Char('c')),
+            PanelKeyAction::FocusCommitInput
+        );
+        tree.set_commit_focus(true);
+        let screen = render(&mut tree, 32, 26);
+        assert!(screen.contains("2. type message · Enter"), "{screen}");
+        for c in "fix main".chars() {
+            tree.handle_commit_key(key(KeyCode::Char(c)));
+        }
+        let screen = render(&mut tree, 32, 26);
+        assert!(screen.contains("3. Enter: commit"), "{screen}");
+        assert_eq!(
+            tree.handle_commit_key(key(KeyCode::Enter)),
+            CommitKeyAction::Blur
+        );
+        tree.set_commit_focus(false);
+        settle(&mut tree, 32, 26);
+        assert!(tree
+            .git()
+            .unwrap()
+            .changes
+            .iter()
+            .all(|c| c.rel != "src/main.rs"));
+
+        assert_eq!(press(&mut tree, KeyCode::Esc), PanelKeyAction::Exit);
+    }
+
+    #[test]
+    fn mouse_hints_name_what_to_click() {
+        let dir = repo();
+        let mut tree = FileTree::new(true);
+        tree.set_root(dir.path());
+        // The rename is staged; no message yet.
+        let screen = settle(&mut tree, 32, 26);
+        assert!(screen.contains("2. write message or click ✦"), "{screen}");
+        tree.insert_commit_text("msg");
+        let screen = render(&mut tree, 32, 26);
+        assert!(screen.contains("3. click [Commit]"), "{screen}");
     }
 
     #[test]

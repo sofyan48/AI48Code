@@ -30,6 +30,7 @@ pub enum WhichKeyAction {
     Quit,
     ShowCopyDialog,
     ToggleFileTree,
+    ToggleGitPanel,
     ScrollUp,
     ScrollDown,
     ScrollToTop,
@@ -93,6 +94,11 @@ impl WhichKeyState {
                 key: "b".to_string(),
                 description: "Toggle project tree".to_string(),
                 target: BindingTarget::Action(WhichKeyAction::ToggleFileTree),
+            },
+            KeyBinding {
+                key: "v".to_string(),
+                description: "Git: stage, commit, push (keyboard)".to_string(),
+                target: BindingTarget::Action(WhichKeyAction::ToggleGitPanel),
             },
             KeyBinding {
                 key: "n".to_string(),

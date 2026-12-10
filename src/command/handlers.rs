@@ -725,6 +725,21 @@ pub fn handle_compact_mode<'a>(
     })
 }
 
+/// For commands the app intercepts (`/git`): only rejects stray arguments.
+pub fn handle_no_args_app_command<'a>(
+    parsed: &'a ParsedCommand,
+    _sm: &'a mut SessionManager,
+) -> Pin<Box<dyn std::future::Future<Output = CommandResult> + Send + 'a>> {
+    let name = parsed.name.clone();
+    let has_args = !parsed.args.is_empty();
+    Box::pin(async move {
+        if has_args {
+            return CommandResult::Error(format!("Usage: /{name}"));
+        }
+        CommandResult::Success(String::new())
+    })
+}
+
 pub fn handle_tree<'a>(
     parsed: &'a ParsedCommand,
     _sm: &'a mut SessionManager,
@@ -1142,6 +1157,14 @@ pub fn register_all_commands(registry: &mut Registry) {
         handler: handle_compact_mode,
         hidden_tokens: vec![],
         chat_only: true,
+    });
+
+    registry.register(Command {
+        name: "git".to_string(),
+        description: "Stage, commit, and push with the keyboard (ctrl+x v)".to_string(),
+        handler: handle_no_args_app_command,
+        hidden_tokens: vec!["commit".to_string(), "push".to_string()],
+        chat_only: false,
     });
 
     registry.register(Command {
@@ -1839,7 +1862,8 @@ mod tests {
     async fn test_registry_has_all_commands() {
         let registry = create_registry();
         let names = registry.get_command_names();
-        assert_eq!(names.len(), 24);
+        assert_eq!(names.len(), 25);
+        assert!(names.contains(&"git".to_string()));
         assert!(names.contains(&"tree".to_string()));
         assert!(names.contains(&"btw".to_string()));
         assert!(names.contains(&"exit".to_string()));

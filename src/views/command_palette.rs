@@ -25,6 +25,7 @@ pub enum CommandPaletteAppAction {
     SetCompactMode(bool),
     OpenStorage,
     SetFileTreeVisible(bool),
+    FocusGitPanel,
     OpenSkillsDialog,
     OpenMcpDialog,
     OpenJobs,
@@ -216,6 +217,9 @@ fn action_for_item(item: &DialogItem) -> CommandPaletteAction {
             }
             "disable-compact-mode" => {
                 CommandPaletteAction::RunAppAction(CommandPaletteAppAction::SetCompactMode(false))
+            }
+            "focus-git-panel" => {
+                CommandPaletteAction::RunAppAction(CommandPaletteAppAction::FocusGitPanel)
             }
             "show-file-tree" => CommandPaletteAction::RunAppAction(
                 CommandPaletteAppAction::SetFileTreeVisible(true),
@@ -488,6 +492,22 @@ fn core_palette_items(
             ),
         );
     }
+
+    items.insert(
+        items
+            .iter()
+            .position(|item| item.group == "Workspace")
+            .map(|idx| idx + 1)
+            .unwrap_or(items.len()),
+        app_action_item(
+            "focus-git-panel",
+            "Git: Stage, Commit, Push",
+            "Workspace",
+            "Drive the Changes section with the keyboard",
+            Some("ctrl+x v"),
+            &["git", "commit", "push", "stage", "changes"],
+        ),
+    );
 
     let (id, name, description, hidden_tokens) = if file_tree_visible {
         (
