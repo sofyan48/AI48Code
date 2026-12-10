@@ -60,10 +60,11 @@ pub fn chat_input_height(
 /// transcript layout and every other chat widget.
 pub fn render_subagent_spinner_only(
     buffer: &mut Buffer,
+    area: Rect,
     wave_spinner: &mut WaveSpinner,
     agent_color: Color,
 ) -> bool {
-    let size = buffer.area;
+    let size = area.intersection(buffer.area);
     if size.width == 0 || size.height < SUBAGENT_FOOTER_HEIGHT + 2 {
         return false;
     }
@@ -166,6 +167,7 @@ pub fn agent_color_for_tab(agent_index: usize, colors: &ThemeColors) -> ratatui:
 
 pub fn render_chat(
     f: &mut Frame,
+    area: Rect,
     chat_state: &mut ChatState,
     input: &mut Input,
     version: String,
@@ -201,7 +203,7 @@ pub fn render_chat(
     *jobs_chip_area = None;
     *queued_edit_area = None;
     *queued_send_area = None;
-    let size = f.area();
+    let size = area;
     let is_subagent_view = subagent_tabs
         .as_ref()
         .is_some_and(|tabs| tabs.is_child_session);
@@ -2026,6 +2028,7 @@ mod tests {
 
         assert!(render_subagent_spinner_only(
             &mut buffer,
+            Rect::new(0, 0, u16::MAX, u16::MAX),
             &mut spinner,
             Color::Blue
         ));
@@ -2049,6 +2052,7 @@ mod tests {
 
         assert!(render_subagent_spinner_only(
             &mut buffer,
+            Rect::new(0, 0, u16::MAX, u16::MAX),
             &mut spinner,
             Color::Blue
         ));
@@ -2583,6 +2587,7 @@ mod tests {
             .draw(|f| {
                 render_chat(
                     f,
+                    f.area(),
                     &mut chat_state,
                     &mut input,
                     "0.0.0".into(),
@@ -2649,6 +2654,7 @@ mod tests {
             .draw(|f| {
                 render_chat(
                     f,
+                    f.area(),
                     &mut chat_state,
                     &mut input,
                     "0.0.0".into(),
@@ -2735,6 +2741,7 @@ mod tests {
             .draw(|f| {
                 render_chat(
                     f,
+                    f.area(),
                     &mut chat_state,
                     &mut input,
                     "0.0.0".into(),
@@ -2899,6 +2906,7 @@ mod tests {
             .draw(|f| {
                 render_chat(
                     f,
+                    f.area(),
                     &mut chat_state,
                     &mut input,
                     "0.0.0".into(),
@@ -3163,6 +3171,7 @@ mod tests {
             .draw(|f| {
                 render_chat(
                     f,
+                    f.area(),
                     &mut chat_state,
                     &mut input,
                     "0.0.0".into(),
@@ -3205,6 +3214,7 @@ mod tests {
             .draw(|f| {
                 render_chat(
                     f,
+                    f.area(),
                     &mut chat_state,
                     &mut input,
                     "0.0.0".into(),

@@ -913,6 +913,8 @@ impl ClientSessionState {
     }
 }
 
+const FILE_TREE_VISIBLE_PREF: &str = "file_tree_visible";
+
 pub struct App {
     pub running: bool,
     pub version: String,
@@ -972,6 +974,8 @@ pub struct App {
     pending_chat_message_click: Option<usize>,
     pub api_key_input: crate::ui::components::api_key_input::ApiKeyInput,
     pub custom_provider_form: crate::ui::components::custom_provider_form::CustomProviderForm,
+    /// Right-hand project tree panel (`ctrl+x b`, `/tree`).
+    pub file_tree: crate::ui::components::file_tree::FileTree,
     provider_oauth_receiver: Option<tokio::sync::mpsc::UnboundedReceiver<ProviderOAuthTaskMessage>>,
     provider_oauth_in_progress: Option<OAuthProvider>,
     mcp_oauth_receiver: Option<tokio::sync::mpsc::UnboundedReceiver<McpOAuthTaskMessage>>,
@@ -1178,6 +1182,11 @@ impl App {
             .as_ref()
             .and_then(|dao| dao.get_theme_transparent().ok())
             .unwrap_or(false);
+        let file_tree_visible = prefs_dao
+            .as_ref()
+            .and_then(|dao| dao.get_json_pref(FILE_TREE_VISIBLE_PREF).ok().flatten())
+            .and_then(|value| value.as_bool())
+            .unwrap_or(true);
         let (themes, current_theme_index, dark_mode, theme_transparent) =
             crate::config::resolve_startup_theme(
                 &cwd_path,
@@ -1244,6 +1253,7 @@ impl App {
             pending_chat_message_click: None,
             api_key_input,
             custom_provider_form: Default::default(),
+            file_tree: crate::ui::components::file_tree::FileTree::new(file_tree_visible),
             provider_oauth_receiver: None,
             provider_oauth_in_progress: None,
             mcp_oauth_receiver: None,
@@ -3379,7 +3389,7 @@ impl App {
                 state,
             ),
             SelectionActionTarget::Input => input_selection_action_bar_area(
-                self.last_frame_size,
+                self.content_area(),
                 self.suggestions_popup_anchor_area(),
                 self.input.selection_screen_row(),
             ),
@@ -3796,11 +3806,37 @@ impl App {
         above_status_chunks[1]
     }
 
+    /// Area of the main (home/chat) view: the frame minus the project tree.
+    fn content_area(&self) -> Rect {
+        self.file_tree.split(self.last_frame_size).0
+    }
+
+    fn toggle_file_tree(&mut self) {
+        let visible = self.file_tree.toggle();
+        if let Ok(dao) = crate::persistence::PrefsDAO::new() {
+            let _ = dao.set_json_pref(FILE_TREE_VISIBLE_PREF, &serde_json::Value::Bool(visible));
+        }
+        let message = if !visible {
+            "Project tree hidden".to_string()
+        } else if self.file_tree.split(self.last_frame_size).1.is_none()
+            && self.last_frame_size.width > 0
+        {
+            "Project tree on (widen the terminal to show it)".to_string()
+        } else {
+            "Project tree shown".to_string()
+        };
+        push_toast(Toast::new(
+            message,
+            ToastLevel::Info,
+            Some(std::time::Duration::from_secs(3)),
+        ));
+    }
+
     fn current_chat_area(&self) -> Rect {
         // Prefer the last-rendered chat content rect (excludes compact chrome).
         self.chat_state
             .last_chat_area
-            .unwrap_or_else(|| self.chat_area_for_size(self.last_frame_size))
+            .unwrap_or_else(|| self.chat_area_for_size(self.content_area()))
     }
 
     /// Forward chat mouse events while a permission/question dialog is open.
@@ -4759,6 +4795,10 @@ impl App {
                         self.overlay_focus = OverlayFocus::None;
                         let _ = self.switch_child_session(1);
                     }
+                    crate::views::which_key::WhichKeyAction::ToggleFileTree => {
+                        self.overlay_focus = OverlayFocus::None;
+                        self.toggle_file_tree();
+                    }
                     crate::views::which_key::WhichKeyAction::NewSession => {
                         self.overlay_focus = OverlayFocus::None;
                         tokio::task::block_in_place(|| {
@@ -5293,7 +5333,7 @@ impl App {
         let main_chunks = ratatui::layout::Layout::default()
             .direction(ratatui::layout::Direction::Vertical)
             .constraints([ratatui::layout::Constraint::Min(0)].as_ref())
-            .split(self.last_frame_size);
+            .split(self.content_area());
         let queued_messages = self.queued_message_previews_for_current_session();
         let queue_height =
             if self.base_focus == BaseFocus::Chat && !self.is_subagent_session_active() {
@@ -5574,6 +5614,22 @@ impl App {
                 self.overlay_focus = OverlayFocus::None;
             }
             return;
+        }
+
+        // Project tree panel (right side). Only when no overlay owns the mouse.
+        if matches!(
+            self.overlay_focus,
+            OverlayFocus::None | OverlayFocus::SuggestionsPopup
+        ) {
+            match self.file_tree.handle_mouse(mouse) {
+                crate::ui::components::file_tree::FileTreeAction::NotHandled => {}
+                crate::ui::components::file_tree::FileTreeAction::Handled => return,
+                crate::ui::components::file_tree::FileTreeAction::InsertMention(path) => {
+                    // Same shape the `@` file autocomplete inserts.
+                    self.input.insert_str(&format!("@{path} "));
+                    return;
+                }
+            }
         }
 
         // Bottom-right jobs chip → open jobs dialog.
@@ -6538,6 +6594,7 @@ impl App {
             is_chat,
             thinking_visible,
             compact_mode,
+            self.file_tree.visible,
         );
         self.command_palette_state.show();
         self.overlay_focus = OverlayFocus::CommandPalette;
@@ -6773,6 +6830,11 @@ impl App {
                         self.set_compact_mode(enabled);
                     }
                     CommandPaletteAppAction::OpenStorage => self.open_storage_dialog(),
+                    CommandPaletteAppAction::SetFileTreeVisible(visible) => {
+                        if self.file_tree.visible != visible {
+                            self.toggle_file_tree();
+                        }
+                    }
                     CommandPaletteAppAction::OpenSkillsDialog => self.show_skills_dialog(),
                     CommandPaletteAppAction::OpenMcpDialog => self.show_mcp_dialog(),
                     CommandPaletteAppAction::OpenJobs => self.open_jobs_dialog(),
@@ -7707,6 +7769,10 @@ impl App {
                     }
                     return;
                 }
+                if parsed.name == "tree" {
+                    self.toggle_file_tree();
+                    return;
+                }
                 if parsed.name == "compact-mode" && self.base_focus == BaseFocus::Chat {
                     self.set_compact_mode(!self.chat_state.compact_mode);
                     return;
@@ -7958,6 +8024,10 @@ impl App {
             } else {
                 self.compact_current_session().await;
             }
+            return;
+        }
+        if parsed.name == "tree" {
+            self.toggle_file_tree();
             return;
         }
         if parsed.name == "compact-mode" && self.base_focus == BaseFocus::Chat {
@@ -11186,7 +11256,8 @@ impl App {
         let Some(color) = self.current_session_spinner_color() else {
             return false;
         };
-        render_subagent_spinner_only(buffer, &mut self.chat_state.wave_spinner, color)
+        let area = self.file_tree.split(buffer.area).0;
+        render_subagent_spinner_only(buffer, area, &mut self.chat_state.wave_spinner, color)
     }
 
     fn has_active_selection_edge_scroll(&self) -> bool {
@@ -13172,6 +13243,9 @@ impl App {
         let size = f.area();
         self.last_frame_size = size;
         let colors = self.get_current_theme_colors();
+        // Main views render left of the optional project tree; centered
+        // dialogs and toasts still use the full frame (`size`).
+        let (main_area, tree_area) = self.file_tree.split(size);
 
         // Solid canvas when transparency is off. Color::Reset (transparent on)
         // leaves the terminal's own background showing through.
@@ -13211,6 +13285,7 @@ impl App {
                 let btw_entry = self.current_btw_entry().cloned();
                 render_home(
                     f,
+                    main_area,
                     &mut self.input,
                     &self.home_state,
                     self.version.clone(),
@@ -13262,7 +13337,7 @@ impl App {
                     self.model_name_for_display(&self.provider_name, &display_model);
                 let display_provider_name = self.provider_name_for_display(&self.provider_name);
                 let retry_status = self.current_session_retry_status();
-                let below_chat = self.dialog_below_chat_height(size);
+                let below_chat = self.dialog_below_chat_height(main_area);
                 let scroll_padding = if self.overlay_focus == OverlayFocus::QuestionDialog
                     && self.question_dialog_state.has_active()
                 {
@@ -13287,6 +13362,7 @@ impl App {
                 let btw_entry = self.current_btw_entry().cloned();
                 render_chat(
                     f,
+                    main_area,
                     &mut self.chat_state,
                     &mut self.input,
                     self.version.clone(),
@@ -13351,6 +13427,12 @@ impl App {
                     );
                 }
             }
+        }
+
+        if let Some(tree_area) = tree_area {
+            let root = std::path::PathBuf::from(&status_cwd);
+            self.file_tree.set_root(&root);
+            self.file_tree.render(f, tree_area, &colors);
         }
 
         if self.overlay_focus == OverlayFocus::AgentsDialog
@@ -13488,11 +13570,11 @@ impl App {
             render_session_rename_dialog(f, &mut self.session_rename_dialog_state, size, colors);
         }
 
-        let below_chat = self.dialog_below_chat_height(size);
+        let below_chat = self.dialog_below_chat_height(main_area);
         if self.overlay_focus == OverlayFocus::PermissionDialog
             && self.permission_dialog_state.has_active()
         {
-            render_permission_dialog(f, &mut self.permission_dialog_state, size, colors);
+            render_permission_dialog(f, &mut self.permission_dialog_state, main_area, colors);
             let padding = self
                 .permission_dialog_state
                 .chat_scroll_bottom_padding(below_chat) as usize;
@@ -13500,7 +13582,7 @@ impl App {
         } else if self.overlay_focus == OverlayFocus::QuestionDialog
             && self.question_dialog_state.has_active()
         {
-            render_question_dialog(f, &mut self.question_dialog_state, size, colors);
+            render_question_dialog(f, &mut self.question_dialog_state, main_area, colors);
             let padding = self
                 .question_dialog_state
                 .chat_scroll_bottom_padding(below_chat) as usize;
@@ -14213,6 +14295,51 @@ mod tests {
     }
 
     #[test]
+    fn project_tree_renders_on_the_right_and_click_inserts_mention() {
+        use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+        use ratatui::{backend::TestBackend, Terminal};
+        let root = tempfile::tempdir().unwrap();
+        let workspace = root.path().canonicalize().unwrap();
+        // Directories sort first, pushing the file to row 15: toasts from
+        // concurrently running tests share a global manager and draw over the
+        // top-right rows, so keep assertions and clicks well below them.
+        for i in 0..14 {
+            std::fs::create_dir(workspace.join(format!("d{i:02}"))).unwrap();
+        }
+        std::fs::write(workspace.join("hello.rs"), "").unwrap();
+
+        let mut app = test_app();
+        app.cwd = workspace.to_string_lossy().into_owned();
+        app.file_tree = crate::ui::components::file_tree::FileTree::new(true);
+        let width = 120;
+        let tree_x = width - crate::ui::components::file_tree::PANEL_WIDTH;
+        let mut terminal = Terminal::new(TestBackend::new(width, 24)).unwrap();
+        terminal.draw(|frame| app.render(frame)).unwrap();
+
+        let buffer = terminal.backend().buffer().clone();
+        let row = |y: u16| -> String {
+            (tree_x..width)
+                .map(|x| buffer[(x, y)].symbol().to_string())
+                .collect()
+        };
+        assert!(row(15).contains("hello.rs"), "tree row: {:?}", row(15));
+        assert_eq!(app.content_area().width, tree_x);
+
+        app.handle_mouse_event(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: tree_x + 4,
+            row: 15,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.input.get_text(), "@hello.rs ");
+
+        // Narrow terminals drop the panel and give the chat the full width.
+        let mut narrow = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        narrow.draw(|frame| app.render(frame)).unwrap();
+        assert_eq!(app.content_area().width, 80);
+    }
+
+    #[test]
     fn file_actions_cannot_open_over_modal_and_are_dismissed_on_paint() {
         use ratatui::{backend::TestBackend, Terminal};
         let mut app = test_app();
@@ -14422,6 +14549,8 @@ mod tests {
             pending_chat_message_click: None,
             api_key_input: crate::ui::components::api_key_input::ApiKeyInput::new(),
             custom_provider_form: Default::default(),
+            // Hidden in tests so existing full-width layout assertions hold.
+            file_tree: crate::ui::components::file_tree::FileTree::new(false),
             provider_oauth_receiver: None,
             provider_oauth_in_progress: None,
             mcp_oauth_receiver: None,

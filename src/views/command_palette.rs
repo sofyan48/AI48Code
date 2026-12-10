@@ -24,6 +24,7 @@ pub enum CommandPaletteAppAction {
     CycleReasoningEffort,
     SetCompactMode(bool),
     OpenStorage,
+    SetFileTreeVisible(bool),
     OpenSkillsDialog,
     OpenMcpDialog,
     OpenJobs,
@@ -48,6 +49,7 @@ impl CommandPaletteState {
         is_chat: bool,
         thinking_visible: bool,
         compact_mode: bool,
+        file_tree_visible: bool,
     ) {
         let was_visible = self.dialog.is_visible();
         let search_query = self.dialog.search_query.clone();
@@ -56,7 +58,13 @@ impl CommandPaletteState {
             .get_selected()
             .map(|item| (item.id.clone(), item.provider_id.clone()));
 
-        let mut items = core_palette_items(registry, is_chat, thinking_visible, compact_mode);
+        let mut items = core_palette_items(
+            registry,
+            is_chat,
+            thinking_visible,
+            compact_mode,
+            file_tree_visible,
+        );
         items.insert(
             items
                 .iter()
@@ -209,6 +217,12 @@ fn action_for_item(item: &DialogItem) -> CommandPaletteAction {
             "disable-compact-mode" => {
                 CommandPaletteAction::RunAppAction(CommandPaletteAppAction::SetCompactMode(false))
             }
+            "show-file-tree" => CommandPaletteAction::RunAppAction(
+                CommandPaletteAppAction::SetFileTreeVisible(true),
+            ),
+            "hide-file-tree" => CommandPaletteAction::RunAppAction(
+                CommandPaletteAppAction::SetFileTreeVisible(false),
+            ),
             "open-storage" => {
                 CommandPaletteAction::RunAppAction(CommandPaletteAppAction::OpenStorage)
             }
@@ -241,6 +255,7 @@ fn core_palette_items(
     is_chat: bool,
     thinking_visible: bool,
     compact_mode: bool,
+    file_tree_visible: bool,
 ) -> Vec<DialogItem> {
     let mut items = Vec::new();
 
@@ -474,6 +489,36 @@ fn core_palette_items(
         );
     }
 
+    let (id, name, description, hidden_tokens) = if file_tree_visible {
+        (
+            "hide-file-tree",
+            "Hide Project Tree",
+            "Hide the project folder tree on the right",
+            ["tree", "sidebar", "files", "explorer", "folder", "disable"],
+        )
+    } else {
+        (
+            "show-file-tree",
+            "Show Project Tree",
+            "Show the project folder tree on the right",
+            ["tree", "sidebar", "files", "explorer", "folder", "enable"],
+        )
+    };
+    items.insert(
+        items
+            .iter()
+            .position(|item| item.group == "Appearance")
+            .unwrap_or(items.len()),
+        app_action_item(
+            id,
+            name,
+            "Appearance",
+            description,
+            Some("ctrl+x b"),
+            &hidden_tokens,
+        ),
+    );
+
     items.insert(
         items
             .iter()
@@ -650,7 +695,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, false, true, false);
+        state.refresh_items(&registry, false, true, false, false);
 
         assert!(state.dialog.items.iter().any(|item| item.id == "models"));
         assert!(state.dialog.items.iter().any(|item| item.id == "copy"));
@@ -681,7 +726,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, true, true, false);
+        state.refresh_items(&registry, true, true, false, false);
 
         assert!(state.dialog.items.iter().any(|item| item.id == "copy"));
         assert!(state.dialog.items.iter().any(|item| item.id == "fork"));
@@ -702,7 +747,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, true, true, false);
+        state.refresh_items(&registry, true, true, false, false);
         state.dialog.set_search_query("branch");
 
         let matches = state
@@ -723,7 +768,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, true, true, false);
+        state.refresh_items(&registry, true, true, false, false);
 
         assert!(state
             .dialog
@@ -743,7 +788,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, true, false, false);
+        state.refresh_items(&registry, true, false, false, false);
 
         assert!(state
             .dialog
@@ -763,7 +808,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, true, true, false);
+        state.refresh_items(&registry, true, true, false, false);
 
         assert!(state
             .dialog
@@ -778,12 +823,34 @@ mod tests {
     }
 
     #[test]
+    fn palette_offers_show_or_hide_project_tree_based_on_state() {
+        let mut registry = Registry::new();
+        register_all_commands(&mut registry);
+        let ids = |visible: bool| {
+            let mut state = init_command_palette();
+            state.refresh_items(&registry, false, true, false, visible);
+            state
+                .dialog
+                .items
+                .iter()
+                .map(|item| item.id.clone())
+                .collect::<Vec<_>>()
+        };
+        let hidden = ids(false);
+        assert!(hidden.contains(&"show-file-tree".to_string()));
+        assert!(!hidden.contains(&"hide-file-tree".to_string()));
+        let shown = ids(true);
+        assert!(shown.contains(&"hide-file-tree".to_string()));
+        assert!(!shown.contains(&"show-file-tree".to_string()));
+    }
+
+    #[test]
     fn palette_shows_disable_compact_mode_when_enabled() {
         let mut registry = Registry::new();
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, true, true, true);
+        state.refresh_items(&registry, true, true, true, false);
 
         assert!(state
             .dialog
@@ -803,7 +870,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, true, false, false);
+        state.refresh_items(&registry, true, false, false, false);
         state.dialog.set_search_query("show thinking");
 
         let matches = state
@@ -819,7 +886,7 @@ mod tests {
             .iter()
             .any(|(_, name)| name.contains("Show thinking")));
 
-        state.refresh_items(&registry, true, true, false);
+        state.refresh_items(&registry, true, true, false, false);
         state.dialog.set_search_query("hide thinking");
 
         let matches = state
@@ -888,7 +955,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, false, true, false);
+        state.refresh_items(&registry, false, true, false, false);
 
         let variants = state
             .dialog
@@ -923,7 +990,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, false, true, false);
+        state.refresh_items(&registry, false, true, false, false);
         state.dialog.set_search_query("reasoning effort");
 
         let matches = state
@@ -944,7 +1011,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, false, true, false);
+        state.refresh_items(&registry, false, true, false, false);
 
         let item = state
             .dialog
@@ -966,7 +1033,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, false, true, false);
+        state.refresh_items(&registry, false, true, false, false);
 
         let item = state
             .dialog
@@ -988,7 +1055,7 @@ mod tests {
         register_all_commands(&mut registry);
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, true, true, false);
+        state.refresh_items(&registry, true, true, false, false);
 
         assert!(state
             .dialog
@@ -1019,7 +1086,7 @@ mod tests {
         });
         let mut state = init_command_palette();
 
-        state.refresh_items(&registry, true, true, false);
+        state.refresh_items(&registry, true, true, false, false);
 
         let custom = state
             .dialog

@@ -5,18 +5,19 @@ use std::fs;
 use std::path::Path;
 
 /// Maps theme IDs from before the AI48Code rebrand to their current names so
-/// configs and saved preferences that still say `crabcode-orange` keep working.
+/// configs and saved preferences that still say `crabcode-orange` or
+/// `ai48code-orange` keep working.
 pub fn canonical_theme_id(id: &str) -> &str {
     match id {
-        "crabcode-orange" => "ai48code-orange",
+        "crabcode-orange" | "ai48code-orange" => "ai48code-fuchsia",
         other => other,
     }
 }
 
 const BUNDLED_THEMES: &[(&str, &str)] = &[
     (
-        "ai48code-orange",
-        include_str!("themes/ai48code-orange.json"),
+        "ai48code-fuchsia",
+        include_str!("themes/ai48code-fuchsia.json"),
     ),
     ("groknight", include_str!("themes/groknight.json")),
     ("grokday", include_str!("themes/grokday.json")),
@@ -497,8 +498,8 @@ impl Theme {
 
     pub fn load_builtin_default() -> Self {
         Self::load_from_str(
-            include_str!("themes/ai48code-orange.json"),
-            "ai48code-orange",
+            include_str!("themes/ai48code-fuchsia.json"),
+            "ai48code-fuchsia",
         )
         .expect("embedded default theme must be valid")
     }
@@ -915,9 +916,24 @@ mod tests {
     }
 
     #[test]
+    fn legacy_theme_ids_map_to_fuchsia_default() {
+        assert_eq!(
+            super::canonical_theme_id("crabcode-orange"),
+            "ai48code-fuchsia"
+        );
+        assert_eq!(
+            super::canonical_theme_id("ai48code-orange"),
+            "ai48code-fuchsia"
+        );
+        assert_eq!(super::canonical_theme_id("grokday"), "grokday");
+        let default = Theme::load_builtin_default();
+        assert_eq!(default.id, "ai48code-fuchsia");
+    }
+
+    #[test]
     fn bundled_themes_include_default_theme() {
         let themes = Theme::bundled_themes();
-        assert!(themes.iter().any(|theme| theme.id == "ai48code-orange"));
+        assert!(themes.iter().any(|theme| theme.id == "ai48code-fuchsia"));
         assert!(themes.iter().any(|theme| theme.id == "ayu"));
     }
 

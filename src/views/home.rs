@@ -73,6 +73,7 @@ pub fn init_home() -> HomeState {
 
 pub fn render_home(
     f: &mut Frame,
+    area: Rect,
     input: &mut Input,
     _home_state: &HomeState,
     version: String,
@@ -94,7 +95,7 @@ pub fn render_home(
     show_terminal_cursor: bool,
 ) {
     *jobs_chip_area = None;
-    let size = f.area();
+    let size = area;
 
     let main_chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -276,6 +277,7 @@ mod tests {
             .draw(|f| {
                 render_home(
                     f,
+                    f.area(),
                     &mut input,
                     &HomeState::new(),
                     "test".into(),

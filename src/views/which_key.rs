@@ -29,6 +29,7 @@ pub enum WhichKeyAction {
     NewSession,
     Quit,
     ShowCopyDialog,
+    ToggleFileTree,
     ScrollUp,
     ScrollDown,
     ScrollToTop,
@@ -87,6 +88,11 @@ impl WhichKeyState {
                 key: "c".to_string(),
                 description: "Open Copy dialog".to_string(),
                 target: BindingTarget::Action(WhichKeyAction::ShowCopyDialog),
+            },
+            KeyBinding {
+                key: "b".to_string(),
+                description: "Toggle project tree".to_string(),
+                target: BindingTarget::Action(WhichKeyAction::ToggleFileTree),
             },
             KeyBinding {
                 key: "n".to_string(),

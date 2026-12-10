@@ -4,6 +4,7 @@ pub mod chat;
 pub mod custom_provider_form;
 pub mod dialog;
 pub mod file_actions;
+pub mod file_tree;
 pub mod find;
 pub mod input;
 pub mod popup;

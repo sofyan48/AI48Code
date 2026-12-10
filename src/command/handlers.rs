@@ -725,6 +725,22 @@ pub fn handle_compact_mode<'a>(
     })
 }
 
+pub fn handle_tree<'a>(
+    parsed: &'a ParsedCommand,
+    _sm: &'a mut SessionManager,
+) -> Pin<Box<dyn std::future::Future<Output = CommandResult> + Send + 'a>> {
+    let args = parsed.args.clone();
+
+    Box::pin(async move {
+        if !args.is_empty() {
+            return CommandResult::Error("Usage: /tree".to_string());
+        }
+
+        // The app intercepts /tree to toggle the project tree panel.
+        CommandResult::Success(String::new())
+    })
+}
+
 pub fn handle_btw<'a>(
     parsed: &'a ParsedCommand,
     _sm: &'a mut SessionManager,
@@ -1126,6 +1142,14 @@ pub fn register_all_commands(registry: &mut Registry) {
         handler: handle_compact_mode,
         hidden_tokens: vec![],
         chat_only: true,
+    });
+
+    registry.register(Command {
+        name: "tree".to_string(),
+        description: "Toggle the project folder tree on the right (ctrl+x b)".to_string(),
+        handler: handle_tree,
+        hidden_tokens: vec!["sidebar".to_string(), "files".to_string()],
+        chat_only: false,
     });
 
     registry.register(Command {
@@ -1815,7 +1839,8 @@ mod tests {
     async fn test_registry_has_all_commands() {
         let registry = create_registry();
         let names = registry.get_command_names();
-        assert_eq!(names.len(), 23);
+        assert_eq!(names.len(), 24);
+        assert!(names.contains(&"tree".to_string()));
         assert!(names.contains(&"btw".to_string()));
         assert!(names.contains(&"exit".to_string()));
         assert!(names.contains(&"sessions".to_string()));

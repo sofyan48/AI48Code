@@ -319,7 +319,7 @@ function makeLightSibling(
 function writeBundledThemesList(generatedIds: string[]) {
   // Hand-authored themes live in src/themes/; generated ones in src/generated_themes/.
   const handAuthored: Array<{ id: string; path: string }> = [
-    { id: 'ai48code-orange', path: 'themes/ai48code-orange.json' },
+    { id: 'ai48code-fuchsia', path: 'themes/ai48code-fuchsia.json' },
     { id: 'groknight', path: 'themes/groknight.json' },
     { id: 'grokday', path: 'themes/grokday.json' },
   ]
