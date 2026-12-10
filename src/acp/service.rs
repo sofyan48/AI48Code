@@ -3639,7 +3639,7 @@ fn tool_kind(tool_name: &str) -> ToolKind {
             ToolKind::Execute
         }
         "webfetch" => ToolKind::Fetch,
-        "grep" | "glob" | "context" => ToolKind::Search,
+        "grep" | "glob" | "context" | "graphify" => ToolKind::Search,
         "read" | "view_image" => ToolKind::Read,
         "edit" | "write" | "write_files" | "apply_patch" => ToolKind::Edit,
         "task" => ToolKind::Think,

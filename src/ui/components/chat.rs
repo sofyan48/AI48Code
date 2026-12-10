@@ -5839,6 +5839,7 @@ impl Chat {
             "question" => "Question",
             "task" => "Task",
             "webfetch" => "Webfetch",
+            "graphify" => "Graphify",
             "view_image" => "Viewed Image",
             "skill" => "Skill",
             other => other,

@@ -856,6 +856,14 @@ fn permission_patterns_for_tool(
                 push_nonempty(&mut patterns, &url);
             }
         }
+        "graphify" => {
+            let subject = get_string(params, "query")
+                .or_else(|| get_string(params, "from"))
+                .or_else(|| get_string(params, "action"));
+            if let Some(subject) = subject {
+                push_nonempty(&mut patterns, &subject);
+            }
+        }
         "websearch" => {
             if let Some(query) = get_string(params, "query") {
                 push_nonempty(&mut patterns, &query);

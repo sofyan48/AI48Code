@@ -9,6 +9,7 @@ pub mod bash_restart;
 pub mod context;
 pub mod edit;
 pub mod fs;
+pub mod graphify;
 pub mod init;
 pub mod mutation;
 pub mod patch;
@@ -30,6 +31,7 @@ pub use bash_output::BashOutputTool;
 pub use bash_restart::BashRestartTool;
 pub use context::ToolContext;
 pub use edit::EditTool;
+pub use graphify::GraphifyTool;
 pub use init::{
     initialize_tool_registry, initialize_tool_registry_with_dynamic,
     initialize_tool_registry_with_dynamic_config, refresh_mcp_tools, scope_tool_registry_for_agent,

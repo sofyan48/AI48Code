@@ -1,8 +1,8 @@
 use crate::tools::{
     fs::{GlobTool, GrepTool, ListTool, ReadTool, ViewImageTool, WriteFilesTool, WriteTool},
     ApplyPatchTool, BashKillTool, BashOutputTool, BashRestartTool, BashTool, EditTool,
-    ProcessRegistry, QuestionTool, SkillTool, TaskTool, TerminalSessionTool, ToolPermissions,
-    ToolRegistry, UpdatePlanTool, WebfetchTool, WebsearchTool,
+    GraphifyTool, ProcessRegistry, QuestionTool, SkillTool, TaskTool, TerminalSessionTool,
+    ToolPermissions, ToolRegistry, UpdatePlanTool, WebfetchTool, WebsearchTool,
 };
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
@@ -52,6 +52,9 @@ pub async fn initialize_tool_registry_with_config(
     registry.register(Arc::new(EditTool::new())).await;
     registry.register(Arc::new(SkillTool::new())).await;
     registry.register(Arc::new(WebfetchTool::new())).await;
+    if let Some(graphify) = GraphifyTool::detect() {
+        registry.register(Arc::new(graphify)).await;
+    }
     if WebsearchTool::is_enabled_for_provider(provider_name.unwrap_or_default(), websearch_config) {
         registry
             .register(Arc::new(WebsearchTool::new(websearch_config.clone())))
