@@ -1071,6 +1071,7 @@ pub struct App {
     pub editor: crate::config::EditorConfig,
     pending_editor_suspend: Option<String>,
     pub websearch: crate::config::configuration::WebsearchConfig,
+    pub graphify: crate::config::configuration::GraphifyConfig,
     compaction: crate::config::configuration::CompactionConfig,
     pub mcp: crate::config::configuration::McpConfig,
     mcp_manager: Option<std::sync::Arc<tokio::sync::Mutex<crate::mcp::McpManager>>>,
@@ -1336,6 +1337,7 @@ impl App {
             editor: crate::config::EditorConfig::default(),
             pending_editor_suspend: None,
             websearch: crate::config::configuration::WebsearchConfig::default(),
+            graphify: crate::config::configuration::GraphifyConfig::default(),
             compaction: crate::config::configuration::CompactionConfig::default(),
             mcp: crate::config::configuration::McpConfig::default(),
             mcp_manager: None,
@@ -1564,6 +1566,7 @@ impl App {
         self.notifications = loaded_config.merged_config.notifications.clone();
         self.editor = loaded_config.merged_config.editor.clone();
         self.websearch = loaded_config.merged_config.websearch.clone();
+        self.graphify = loaded_config.merged_config.graphify.clone();
         self.compaction = loaded_config.merged_config.compaction.clone();
         self.mcp = mcp_config;
         self.config_raw_merged = loaded_config.raw_merged;
@@ -12827,6 +12830,7 @@ impl App {
         let tool_permissions = self.tool_permissions.clone();
         let agent_registry = self.agent_registry.clone();
         let websearch_config = self.websearch.clone();
+        let graphify_config = self.graphify.clone();
         let mcp_config = self.mcp.clone();
         let compaction_config = self.compaction.clone();
         let custom_instructions = self.custom_instructions.clone();
@@ -12846,6 +12850,7 @@ impl App {
             tool_permissions,
             websearch_config,
             mcp_config,
+            graphify_config,
             compaction_config,
             custom_instructions,
             process_registry,
@@ -15222,6 +15227,7 @@ mod tests {
             editor: crate::config::EditorConfig::default(),
             pending_editor_suspend: None,
             websearch: crate::config::configuration::WebsearchConfig::default(),
+            graphify: crate::config::configuration::GraphifyConfig::default(),
             compaction: crate::config::configuration::CompactionConfig::default(),
             mcp: crate::config::configuration::McpConfig::default(),
             mcp_manager: None,

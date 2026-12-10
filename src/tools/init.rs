@@ -12,6 +12,7 @@ pub async fn initialize_tool_registry() -> ToolRegistry {
         None,
         &crate::config::configuration::WebsearchConfig::default(),
         &crate::config::configuration::McpConfig::default(),
+        &crate::config::configuration::GraphifyConfig::default(),
         ".",
         Arc::new(ProcessRegistry::new()),
     )
@@ -22,6 +23,7 @@ pub async fn initialize_tool_registry_with_config(
     provider_name: Option<&str>,
     websearch_config: &crate::config::configuration::WebsearchConfig,
     mcp_config: &crate::config::configuration::McpConfig,
+    graphify_config: &crate::config::configuration::GraphifyConfig,
     workspace: impl Into<std::path::PathBuf>,
     process_registry: Arc<ProcessRegistry>,
 ) -> ToolRegistry {
@@ -52,7 +54,7 @@ pub async fn initialize_tool_registry_with_config(
     registry.register(Arc::new(EditTool::new())).await;
     registry.register(Arc::new(SkillTool::new())).await;
     registry.register(Arc::new(WebfetchTool::new())).await;
-    if let Some(graphify) = GraphifyTool::detect() {
+    if let Some(graphify) = GraphifyTool::detect(graphify_config) {
         registry.register(Arc::new(graphify)).await;
     }
     if WebsearchTool::is_enabled_for_provider(provider_name.unwrap_or_default(), websearch_config) {
@@ -211,6 +213,7 @@ pub async fn initialize_tool_registry_with_dynamic(
         None,
         &crate::config::configuration::WebsearchConfig::default(),
         &crate::config::configuration::McpConfig::default(),
+        &crate::config::configuration::GraphifyConfig::default(),
         ".",
         process_registry.clone(),
     )
@@ -235,6 +238,7 @@ pub async fn initialize_tool_registry_with_dynamic_config(
     provider_name: Option<&str>,
     websearch_config: &crate::config::configuration::WebsearchConfig,
     mcp_config: &crate::config::configuration::McpConfig,
+    graphify_config: &crate::config::configuration::GraphifyConfig,
     workspace: impl Into<std::path::PathBuf>,
     process_registry: Arc<ProcessRegistry>,
 ) -> ToolRegistry {
@@ -242,6 +246,7 @@ pub async fn initialize_tool_registry_with_dynamic_config(
         provider_name,
         websearch_config,
         mcp_config,
+        graphify_config,
         workspace,
         process_registry.clone(),
     )

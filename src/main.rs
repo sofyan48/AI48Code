@@ -456,6 +456,7 @@ async fn run_print_mode(
 
     let agent_registry = loaded_config.merged_config.agent_registry.clone();
     let websearch_config = loaded_config.merged_config.websearch.clone();
+    let graphify_config = loaded_config.merged_config.graphify.clone();
     let mcp_config = loaded_config.merged_config.mcp.clone();
     let compaction_config = loaded_config.merged_config.compaction.clone();
     let agent_max_steps = agent_registry
@@ -472,6 +473,7 @@ async fn run_print_mode(
         Some(&provider_name),
         &websearch_config,
         &mcp_config,
+        &graphify_config,
         &cwd,
         process_registry.clone(),
     )
@@ -516,6 +518,7 @@ async fn run_print_mode(
             tool_permissions,
             websearch_config,
             mcp_config,
+            graphify_config,
             compaction_config,
             cwd,
             Some(prompt_registry),

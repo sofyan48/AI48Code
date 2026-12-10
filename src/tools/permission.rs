@@ -857,11 +857,8 @@ fn permission_patterns_for_tool(
             }
         }
         "graphify" => {
-            let subject = get_string(params, "query")
-                .or_else(|| get_string(params, "from"))
-                .or_else(|| get_string(params, "action"));
-            if let Some(subject) = subject {
-                push_nonempty(&mut patterns, &subject);
+            if let Some(action) = get_string(params, "action") {
+                push_nonempty(&mut patterns, &action.replace('-', "_"));
             }
         }
         "websearch" => {
@@ -1692,6 +1689,33 @@ mod tests {
             _ => panic!("expected prompt for .env edit"),
         }
         assert!(pending.await.expect("preflight task").is_err());
+    }
+
+    #[tokio::test]
+    async fn graphify_permission_patterns_match_action_names() {
+        let rule = |pattern: &str, action| PermissionRule {
+            permission: "graphify".to_string(),
+            pattern: pattern.to_string(),
+            action,
+        };
+        let perms = ToolPermissions::new("/tmp/workspace").with_permission_rules(vec![
+            rule("*", PermissionPolicyAction::Allow),
+            rule("save_result", PermissionPolicyAction::Deny),
+        ]);
+
+        let query = serde_json::json!({ "action": "query", "query": "tool registry" });
+        assert!(perms
+            .preflight("build", "graphify", &query, None)
+            .await
+            .is_ok());
+
+        for action in ["save_result", "save-result"] {
+            let save = serde_json::json!({ "action": action, "question": "q", "answer": "a" });
+            assert!(perms
+                .preflight("build", "graphify", &save, None)
+                .await
+                .is_err());
+        }
     }
 
     #[tokio::test]

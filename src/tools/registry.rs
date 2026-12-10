@@ -37,6 +37,14 @@ impl ToolRegistry {
         self.order.write().await.retain(|existing| existing != id);
     }
 
+    /// Let every registered tool react to an agent-driven file change.
+    pub async fn notify_files_changed(&self, workdir: &std::path::Path) {
+        let handlers: Vec<_> = self.tools.read().await.values().cloned().collect();
+        for handler in handlers {
+            handler.on_files_changed(workdir);
+        }
+    }
+
     pub async fn mcp_tool_ids(&self) -> Vec<ToolId> {
         let tools = self.tools.read().await;
         let order = self.order.read().await;

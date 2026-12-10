@@ -1,0 +1,107 @@
+---
+title: Graphify
+description: Give agents a queryable knowledge graph of your project with the graphify CLI, kept fresh after every edit.
+---
+
+Let agents answer codebase questions from a knowledge graph instead of sweeping files with grep and read.
+
+# Query a project knowledge graph
+
+[graphify](https://pypi.org/project/graphifyy/) turns a folder of code and docs into `graphify-out/graph.json`: symbols, files, call and import edges, and architectural communities, each with a `file:line` location. When the `graphify` CLI is installed, AI48Code registers a native `graphify` tool that queries this graph and refreshes it after the agent edits files.
+
+## Set up a project
+
+1. Install the CLI (the PyPI package is `graphifyy`):
+
+   ```bash
+   uv tool install graphifyy   # or: pipx install graphifyy
+   ```
+
+2. Build the graph from the project root:
+
+   ```bash
+   graphify update .   # code only: AST extraction, no LLM, no API key
+   ```
+
+   Run `/graphify .` from an assistant with the graphify skill for the full pipeline, which also extracts docs, papers, and images.
+
+3. Optionally keep the graph fresh outside AI48Code (manual edits, branch switches):
+
+   ```bash
+   graphify hook install   # post-commit / post-checkout git hooks
+   ```
+
+The tool is registered as soon as the CLI is found on `PATH`. If a project has no graph yet, the tool tells the agent to suggest `graphify .`.
+
+> [!NOTE]
+> `graphify update` only rebuilds graphs that use the default `graphify-out/graph.json` layout. Commit `graphify-out/` or add it to `.gitignore`; both work.
+
+## Configure
+
+```jsonc title="ai48code.jsonc"
+{
+  "graphify": {
+    "enabled": true,
+    "command": "graphify",
+    "graph": "graphify-out/graph.json",
+    "autoUpdate": true,
+    "budget": 2000,
+    "timeout": 60,
+  },
+}
+```
+
+| Field        | Default                   | Description                                                                                 |
+| ------------ | ------------------------- | ------------------------------------------------------------------------------------------- |
+| `enabled`    | `true`                    | Register the tool when the CLI is found. `"graphify": false` is shorthand for disabling it. |
+| `command`    | `graphify`                | Executable name (looked up on `PATH`) or path. `~/` is expanded.                            |
+| `graph`      | `graphify-out/graph.json` | Graph location, relative to the project root or absolute.                                   |
+| `autoUpdate` | `true`                    | Run `graphify update .` in the background after the agent edits files.                      |
+| `budget`     | `2000`                    | Default token budget for `query` (100–8000). The agent can raise it per call up to 8000.    |
+| `timeout`    | `60`                      | Seconds before a graph lookup is cancelled (1–600).                                         |
+
+## What the agent can do
+
+The `graphify` tool follows graphify's documented agent workflow. Each call takes an `action`:
+
+| Action        | Runs                                   | Use it to                                                                                           |
+| ------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `lessons`     | `graphify reflect --if-stale`          | Read `LESSONS.md` at the start of graph work: preferred sources, known dead ends, past corrections. |
+| `query`       | `graphify query "<terms>" --budget N`  | Traverse the graph for a question. `mode: "dfs"` adds `--dfs` to trace one chain.                   |
+| `path`        | `graphify path "<from>" "<to>"`        | Find the shortest path between two nodes.                                                           |
+| `explain`     | `graphify explain "<node>"`            | Describe a node and its neighbors.                                                                  |
+| `affected`    | `graphify affected "<node>" --depth N` | List what depends on a node (reverse traversal, depth 1–5).                                         |
+| `god_nodes`   | `graphify god-nodes --top N`           | List the most connected architectural hubs.                                                         |
+| `save_result` | `graphify save-result ... --outcome O` | Record an answer as `useful`, `dead_end`, or `corrected` so the next `lessons` call learns from it. |
+
+`query` matches node labels by literal, case-insensitive substring, with no stemming or synonyms. The tool tells the agent to search with the codebase's own identifiers. Edges tagged `INFERRED` or `AMBIGUOUS` are hints, so the agent reads the source a result points to before editing it.
+
+Session memories and lessons are written next to the graph, in `graphify-out/memory/` and `graphify-out/reflections/LESSONS.md`.
+
+## Automatic updates
+
+After a successful `write`, `write_files`, `edit`, or `apply_patch`, AI48Code runs `graphify update .` in the background:
+
+- It waits 2 seconds, then runs once. Edits that land while an update is running trigger exactly one follow-up run.
+- It only runs when the graph already exists, so projects without graphify are never touched.
+- It only refreshes the code (AST) layer. Rebuild docs and images with `/graphify --update`.
+- Files changed through `bash` don't trigger an update; the git hooks from `graphify hook install` cover those.
+
+Set `"autoUpdate": false` to turn this off and keep the tool.
+
+## Permissions and agents
+
+`graphify` is available to the `build`, `plan`, and `explore` agents. Permission patterns match the action name, so you can, for example, require approval before the agent writes session memories:
+
+```jsonc title="ai48code.jsonc"
+{
+  "permission": {
+    "graphify": {
+      "*": "allow",
+      "save_result": "ask",
+    },
+  },
+}
+```
+
+Hide the tool from every agent with `"tools": { "graphify": false }`, or disable it entirely with `"graphify": false`.

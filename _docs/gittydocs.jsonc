@@ -37,6 +37,7 @@
         { "label": "Images", "path": "/config/images" },
         { "label": "File Actions", "path": "/config/file-actions" },
         { "label": "Websearch", "path": "/config/websearch" },
+        { "label": "Graphify", "path": "/config/graphify" },
         { "label": "Theme", "path": "/config/theme" },
       ],
     },

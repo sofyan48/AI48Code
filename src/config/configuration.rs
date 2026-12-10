@@ -464,6 +464,53 @@ impl Default for WebsearchConfig {
     }
 }
 
+/// `graphify` knowledge-graph integration. `graphify: false` disables it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GraphifyConfig {
+    pub enabled: Option<bool>,
+    /// CLI executable name or path. Default `graphify` (resolved on `PATH`).
+    pub command: Option<String>,
+    /// Graph location, relative to the project root. Default `graphify-out/graph.json`.
+    pub graph: Option<String>,
+    /// Run `graphify update` after agent file edits. Default true.
+    pub auto_update: Option<bool>,
+    /// Default token budget for `query`. Default 2000.
+    pub budget: Option<u32>,
+    /// Per-call timeout in seconds for graph lookups. Default 60.
+    pub timeout: Option<u64>,
+}
+
+impl GraphifyConfig {
+    pub const DEFAULT_COMMAND: &'static str = "graphify";
+    pub const DEFAULT_GRAPH: &'static str = "graphify-out/graph.json";
+    pub const DEFAULT_BUDGET: u32 = 2000;
+    pub const DEFAULT_TIMEOUT_SECS: u64 = 60;
+
+    pub fn is_enabled(&self) -> bool {
+        self.enabled.unwrap_or(true)
+    }
+
+    pub fn command(&self) -> &str {
+        self.command.as_deref().unwrap_or(Self::DEFAULT_COMMAND)
+    }
+
+    pub fn graph(&self) -> &str {
+        self.graph.as_deref().unwrap_or(Self::DEFAULT_GRAPH)
+    }
+
+    pub fn auto_update_enabled(&self) -> bool {
+        self.auto_update.unwrap_or(true)
+    }
+
+    pub fn budget(&self) -> u32 {
+        self.budget.unwrap_or(Self::DEFAULT_BUDGET)
+    }
+
+    pub fn timeout_secs(&self) -> u64 {
+        self.timeout.unwrap_or(Self::DEFAULT_TIMEOUT_SECS)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct McpLocalConfig {
     pub command: Vec<String>,
@@ -627,6 +674,7 @@ pub struct MergedConfig {
     pub notifications: NotificationsConfig,
     pub editor: EditorConfig,
     pub websearch: WebsearchConfig,
+    pub graphify: GraphifyConfig,
     pub mcp: McpConfig,
     pub instructions: Vec<String>,
     pub tools: HashMap<String, bool>,
@@ -1136,6 +1184,7 @@ fn ai48code_allowed_keys() -> BTreeSet<&'static str> {
         "editor",
         "fileActions",
         "websearch",
+        "graphify",
         "tui",
     ]
     .into_iter()
@@ -1470,6 +1519,7 @@ pub(crate) fn parse_merged_config(
     out.editor = parse_file_actions(obj.get("fileActions"), diagnostics)
         .unwrap_or_else(|| parse_editor(obj.get("editor"), diagnostics));
     out.websearch = parse_websearch(obj.get("websearch"), diagnostics);
+    out.graphify = parse_graphify(obj.get("graphify"), diagnostics);
     out.mcp = parse_mcp(obj.get("mcp"), diagnostics);
     out.instructions = obj
         .get("instructions")
@@ -1985,6 +2035,66 @@ fn parse_websearch(value: Option<&Value>, diagnostics: &mut ConfigDiagnostics) -
     }
 
     websearch
+}
+
+fn parse_graphify(value: Option<&Value>, diagnostics: &mut ConfigDiagnostics) -> GraphifyConfig {
+    let mut graphify = GraphifyConfig::default();
+    let obj = match value {
+        None | Some(Value::Null) => return graphify,
+        Some(Value::Bool(enabled)) => {
+            graphify.enabled = Some(*enabled);
+            return graphify;
+        }
+        Some(Value::Object(obj)) => obj,
+        Some(_) => {
+            diagnostics
+                .warnings
+                .push("graphify must be a boolean or object".to_string());
+            return graphify;
+        }
+    };
+
+    let mut warn = |message: &str| diagnostics.warnings.push(message.to_string());
+
+    for (key, slot) in [
+        ("enabled", &mut graphify.enabled),
+        ("autoUpdate", &mut graphify.auto_update),
+    ] {
+        match obj.get(key) {
+            None | Some(Value::Null) => {}
+            Some(Value::Bool(v)) => *slot = Some(*v),
+            Some(_) => warn(&format!("graphify.{key} must be a boolean")),
+        }
+    }
+
+    for (key, slot) in [
+        ("command", &mut graphify.command),
+        ("graph", &mut graphify.graph),
+    ] {
+        match obj.get(key) {
+            None | Some(Value::Null) => {}
+            Some(Value::String(v)) if !v.trim().is_empty() => *slot = Some(v.trim().to_string()),
+            Some(_) => warn(&format!("graphify.{key} must be a non-empty string")),
+        }
+    }
+
+    match obj.get("budget") {
+        None | Some(Value::Null) => {}
+        Some(value) => match value.as_u64().filter(|v| (100..=8000).contains(v)) {
+            Some(v) => graphify.budget = Some(v as u32),
+            None => warn("graphify.budget must be an integer between 100 and 8000"),
+        },
+    }
+
+    match obj.get("timeout") {
+        None | Some(Value::Null) => {}
+        Some(value) => match value.as_u64().filter(|v| (1..=600).contains(v)) {
+            Some(v) => graphify.timeout = Some(v),
+            None => warn("graphify.timeout must be an integer between 1 and 600 (seconds)"),
+        },
+    }
+
+    graphify
 }
 
 fn parse_websearch_provider(raw: &str) -> Option<WebsearchProvider> {
@@ -3001,6 +3111,7 @@ fn collect_unimplemented_keys(merged: &Value) -> Vec<String> {
         "editor",
         "fileActions",
         "websearch",
+        "graphify",
         "tui",
         "instructions",
         "tools",
@@ -3353,6 +3464,72 @@ mod tests {
         );
         assert_eq!(config.notifications.subagent_complete.sound_file, None);
         assert!(diagnostics.warnings.is_empty());
+    }
+
+    #[test]
+    fn parses_graphify_config() {
+        let mut diagnostics = ConfigDiagnostics::default();
+        let config = parse_merged_config(
+            &json!({
+                "graphify": {
+                    "command": "~/.local/bin/graphify",
+                    "graph": "docs/graphify-out/graph.json",
+                    "autoUpdate": false,
+                    "budget": 3000,
+                    "timeout": 30
+                }
+            }),
+            &mut diagnostics,
+        );
+        assert!(
+            diagnostics.warnings.is_empty(),
+            "{:?}",
+            diagnostics.warnings
+        );
+        let graphify = config.graphify;
+        assert!(graphify.is_enabled());
+        assert_eq!(graphify.command(), "~/.local/bin/graphify");
+        assert_eq!(graphify.graph(), "docs/graphify-out/graph.json");
+        assert!(!graphify.auto_update_enabled());
+        assert_eq!(graphify.budget(), 3000);
+        assert_eq!(graphify.timeout_secs(), 30);
+
+        let disabled = parse_merged_config(&json!({"graphify": false}), &mut diagnostics);
+        assert!(!disabled.graphify.is_enabled());
+
+        let defaults = GraphifyConfig::default();
+        assert!(defaults.is_enabled() && defaults.auto_update_enabled());
+        assert_eq!(defaults.graph(), "graphify-out/graph.json");
+        assert_eq!(defaults.budget(), 2000);
+
+        let mut diagnostics = ConfigDiagnostics::default();
+        parse_merged_config(
+            &json!({"graphify": {"budget": 5, "autoUpdate": "yes", "graph": ""}}),
+            &mut diagnostics,
+        );
+        assert_eq!(diagnostics.warnings.len(), 3, "{:?}", diagnostics.warnings);
+
+        let value = json!({"graphify": {"enabled": true}});
+        assert_eq!(filter_top_level(value.clone()), value);
+        assert!(collect_unimplemented_keys(&value).is_empty());
+
+        let schema: Value =
+            serde_json::from_str(include_str!("../../ai48code.schema.json")).unwrap();
+        assert_eq!(
+            schema["properties"]["graphify"]["anyOf"][1]["$ref"],
+            "#/$defs/GraphifyConfigFile"
+        );
+        let props = &schema["$defs"]["GraphifyConfigFile"]["properties"];
+        for key in [
+            "enabled",
+            "command",
+            "graph",
+            "autoUpdate",
+            "budget",
+            "timeout",
+        ] {
+            assert!(props.get(key).is_some(), "schema missing graphify.{key}");
+        }
     }
 
     #[test]

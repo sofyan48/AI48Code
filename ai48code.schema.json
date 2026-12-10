@@ -343,6 +343,43 @@
       ],
       "type": "string"
     },
+    "GraphifyConfigFile": {
+      "description": "graphify knowledge-graph tool. Requires the graphify CLI (pip install graphifyy).",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Register the graphify tool when the CLI is found. Default true.",
+          "type": "boolean"
+        },
+        "command": {
+          "description": "graphify executable name (resolved on PATH) or path. Default \"graphify\".",
+          "type": "string",
+          "minLength": 1
+        },
+        "graph": {
+          "description": "graph.json location, relative to the project root. Default \"graphify-out/graph.json\".",
+          "type": "string",
+          "minLength": 1
+        },
+        "autoUpdate": {
+          "description": "Run `graphify update` (AST-only, no LLM) after agent file edits. Default true.",
+          "type": "boolean"
+        },
+        "budget": {
+          "description": "Default token budget for graphify query. Default 2000.",
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 8000
+        },
+        "timeout": {
+          "description": "Per-call timeout in seconds for graph lookups. Default 60.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        }
+      },
+      "type": "object"
+    },
     "WebsearchConfigFile": {
       "additionalProperties": false,
       "properties": {
@@ -624,6 +661,19 @@
         },
         {
           "$ref": "#/$defs/WebsearchConfigFile"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "graphify": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/GraphifyConfigFile"
         },
         {
           "type": "null"

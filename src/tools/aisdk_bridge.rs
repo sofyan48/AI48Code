@@ -186,10 +186,8 @@ pub async fn convert_to_aisdk_tools(
                     .execute(input, &ctx)
                     .await
                     .map_err(|e| e.to_string());
-                if tool_result.is_ok()
-                    && crate::tools::graphify::is_file_mutating_tool(&tool_id_for_exec)
-                {
-                    crate::tools::graphify::schedule_graph_update(ctx.workdir());
+                if tool_result.is_ok() && crate::tools::is_file_mutating_tool(&tool_id_for_exec) {
+                    registry.notify_files_changed(ctx.workdir()).await;
                 }
                 let tool_result = match tool_result {
                     Ok(tool_result) => tool_result,

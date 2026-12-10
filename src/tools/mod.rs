@@ -68,6 +68,13 @@ pub trait ToolHandler: Send + Sync {
     fn mcp_server(&self) -> Option<&str> {
         None
     }
+    /// Called after a file-mutating tool succeeds in `workdir`. Must not block.
+    fn on_files_changed(&self, _workdir: &std::path::Path) {}
+}
+
+/// Tool ids whose successful execution changes files on disk.
+pub fn is_file_mutating_tool(tool_id: &str) -> bool {
+    matches!(tool_id, "write" | "write_files" | "edit" | "apply_patch")
 }
 
 pub fn validate_required(params: &Value, required: &[&str]) -> Result<(), ToolError> {

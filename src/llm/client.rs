@@ -639,6 +639,7 @@ pub async fn stream_llm_with_cancellation(
     tool_permissions: crate::tools::ToolPermissions,
     websearch_config: crate::config::configuration::WebsearchConfig,
     mcp_config: crate::config::configuration::McpConfig,
+    graphify_config: crate::config::configuration::GraphifyConfig,
     compaction_config: crate::config::configuration::CompactionConfig,
     workspace: String,
     tool_registry: Option<crate::tools::ToolRegistry>,
@@ -692,6 +693,7 @@ pub async fn stream_llm_with_cancellation(
                 Some(&request_config.provider_name),
                 &websearch_config,
                 &mcp_config,
+                &graphify_config,
                 &workspace,
                 process_registry.clone(),
             )

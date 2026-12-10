@@ -7,7 +7,7 @@ use tokio_util::sync::CancellationToken;
 use super::{client::stream_llm_with_cancellation, ChunkMessage, ChunkSender};
 use crate::agent::definition::AgentRegistry;
 use crate::config::{
-    configuration::{CompactionConfig, McpConfig, WebsearchConfig},
+    configuration::{CompactionConfig, GraphifyConfig, McpConfig, WebsearchConfig},
     ProviderTimeout,
 };
 use crate::model::reasoning::ReasoningEffort;
@@ -28,6 +28,7 @@ pub(crate) struct TurnRequest {
     pub(crate) tool_permissions: ToolPermissions,
     pub(crate) websearch_config: WebsearchConfig,
     pub(crate) mcp_config: McpConfig,
+    pub(crate) graphify_config: GraphifyConfig,
     pub(crate) compaction_config: CompactionConfig,
     pub(crate) custom_instructions: String,
     pub(crate) process_registry: Arc<ProcessRegistry>,
@@ -52,6 +53,7 @@ mod tests {
             tool_permissions: ToolPermissions::new(".".to_string()),
             websearch_config: WebsearchConfig::default(),
             mcp_config: McpConfig::default(),
+            graphify_config: GraphifyConfig::default(),
             compaction_config: CompactionConfig::default(),
             custom_instructions: String::new(),
             process_registry: Arc::new(ProcessRegistry::with_workdir(".".into())),
@@ -210,6 +212,7 @@ impl TurnRequest {
             self.tool_permissions,
             self.websearch_config,
             self.mcp_config,
+            self.graphify_config,
             self.compaction_config,
             self.cwd,
             None,
@@ -255,6 +258,7 @@ impl TurnRequest {
                 Some(&self.provider_name),
                 &self.websearch_config,
                 &self.mcp_config,
+                &self.graphify_config,
                 &self.cwd,
                 self.process_registry.clone(),
             )
