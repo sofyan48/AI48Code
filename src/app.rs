@@ -265,6 +265,8 @@ pub enum BaseFocus {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OverlayFocus {
     None,
+    /// Typing into the project panel's git commit message box.
+    GitCommitMessage,
     AgentsDialog,
     ModelsDialog,
     VariantsDialog,
@@ -3811,8 +3813,18 @@ impl App {
         self.file_tree.split(self.last_frame_size).0
     }
 
+    fn blur_commit_input(&mut self) {
+        self.file_tree.set_commit_focus(false);
+        if self.overlay_focus == OverlayFocus::GitCommitMessage {
+            self.overlay_focus = OverlayFocus::None;
+        }
+    }
+
     fn toggle_file_tree(&mut self) {
         let visible = self.file_tree.toggle();
+        if !visible {
+            self.blur_commit_input();
+        }
         if let Ok(dao) = crate::persistence::PrefsDAO::new() {
             let _ = dao.set_json_pref(FILE_TREE_VISIBLE_PREF, &serde_json::Value::Bool(visible));
         }
@@ -4350,6 +4362,14 @@ impl App {
                     }
                     crate::ui::components::api_key_input::InputAction::Continue => false,
                 }
+            }
+            OverlayFocus::GitCommitMessage => {
+                use crate::ui::components::file_tree::CommitKeyAction;
+                if self.file_tree.handle_commit_key(key) == CommitKeyAction::Blur {
+                    self.blur_commit_input();
+                }
+                // The message box owns every key while focused.
+                true
             }
             OverlayFocus::CustomProviderForm => {
                 use crate::ui::components::custom_provider_form::CustomProviderFormAction;
@@ -5616,17 +5636,37 @@ impl App {
             return;
         }
 
-        // Project tree panel (right side). Only when no overlay owns the mouse.
+        // A click anywhere but the commit message box releases its focus;
+        // the click itself is then handled normally.
+        if self.overlay_focus == OverlayFocus::GitCommitMessage
+            && matches!(mouse.kind, MouseEventKind::Down(_))
+            && !self
+                .file_tree
+                .commit_input_contains(Position::new(mouse.column, mouse.row))
+        {
+            self.blur_commit_input();
+        }
+
+        // Project panel (right side). Only when no other overlay owns the mouse.
         if matches!(
             self.overlay_focus,
-            OverlayFocus::None | OverlayFocus::SuggestionsPopup
+            OverlayFocus::None | OverlayFocus::SuggestionsPopup | OverlayFocus::GitCommitMessage
         ) {
+            use crate::ui::components::file_tree::FileTreeAction;
             match self.file_tree.handle_mouse(mouse) {
-                crate::ui::components::file_tree::FileTreeAction::NotHandled => {}
-                crate::ui::components::file_tree::FileTreeAction::Handled => return,
-                crate::ui::components::file_tree::FileTreeAction::InsertMention(path) => {
+                FileTreeAction::NotHandled => {}
+                FileTreeAction::Handled => return,
+                FileTreeAction::InsertMention(path) => {
                     // Same shape the `@` file autocomplete inserts.
                     self.input.insert_str(&format!("@{path} "));
+                    return;
+                }
+                FileTreeAction::FocusCommitInput => {
+                    if self.overlay_focus == OverlayFocus::SuggestionsPopup {
+                        clear_suggestions(&mut self.suggestions_popup_state);
+                    }
+                    self.overlay_focus = OverlayFocus::GitCommitMessage;
+                    self.file_tree.set_commit_focus(true);
                     return;
                 }
             }
@@ -6517,6 +6557,9 @@ impl App {
             }
             (_, OverlayFocus::CustomProviderForm) => {
                 self.custom_provider_form.insert_text(&text);
+            }
+            (_, OverlayFocus::GitCommitMessage) => {
+                self.file_tree.insert_commit_text(&text);
             }
             (_, OverlayFocus::SuggestionsPopup) => {
                 if self.is_subagent_session_active() {
@@ -13246,6 +13289,10 @@ impl App {
         // Main views render left of the optional project tree; centered
         // dialogs and toasts still use the full frame (`size`).
         let (main_area, tree_area) = self.file_tree.split(size);
+        if tree_area.is_none() && self.overlay_focus == OverlayFocus::GitCommitMessage {
+            // Panel hidden (narrow terminal): never type into an invisible box.
+            self.blur_commit_input();
+        }
 
         // Solid canvas when transparency is off. Color::Reset (transparent on)
         // leaves the terminal's own background showing through.

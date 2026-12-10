@@ -1,24 +1,33 @@
-//! Right-hand project tree panel for the active workspace.
+//! Right-hand project panel for the active workspace.
 //!
-//! Lists the workspace directory lazily: only expanded directories are read,
-//! `.gitignore`d entries and `.git/` are hidden, and expanded directories are
-//! re-read at most every [`REFRESH_INTERVAL`] so new files show up without
-//! filesystem work on every frame.
+//! Top: a lazy file tree. Only expanded directories are read, `.gitignore`d
+//! entries and `.git/` are hidden, and expanded directories are re-read at
+//! most every [`REFRESH_INTERVAL`].
+//!
+//! Bottom (git repos only): a Changes section in the spirit of Zed's git
+//! panel — per-file stage checkboxes, a commit message box, and Commit / Push
+//! buttons. All git work runs on background threads (see [`git_changes`]).
+//!
+//! [`git_changes`]: super::git_changes
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent},
     layout::{Position, Rect},
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph},
     Frame,
 };
 use unicode_width::UnicodeWidthStr;
 
+use super::git_changes::{self, ChangeKind, GitOp, GitSnapshot, StageState};
 use crate::theme::ThemeColors;
+use crate::toast::{Toast, ToastLevel};
 
 /// Panel width including its left border.
 pub const PANEL_WIDTH: u16 = 32;
@@ -27,6 +36,10 @@ pub const MIN_MAIN_WIDTH: u16 = 60;
 const REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 const MAX_ENTRIES_PER_DIR: usize = 1000;
 const SCROLL_STEP: usize = 3;
+/// Header + at least one row + message box + buttons.
+const MIN_CHANGES_HEIGHT: u16 = 4;
+const COMMIT_PLACEHOLDER: &str = "Commit message";
+const TOAST_SECS: u64 = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeRow {
@@ -36,15 +49,38 @@ pub struct TreeRow {
     pub is_dir: bool,
 }
 
-/// What a click on the panel asks the app to do.
+/// What a mouse event on the panel asks the app to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileTreeAction {
     /// The event was outside the panel; let the app handle it.
     NotHandled,
-    /// Handled internally (scroll, hover, expand/collapse).
+    /// Handled internally (scroll, hover, expand/collapse, staging, buttons).
     Handled,
     /// A file was clicked; insert this workspace-relative path as a mention.
     InsertMention(String),
+    /// The commit message box was clicked; route keyboard input to it.
+    FocusCommitInput,
+}
+
+/// Result of a key press while the commit message box has focus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommitKeyAction {
+    Continue,
+    /// Give keyboard focus back to the app (Esc, or a commit was started).
+    Blur,
+}
+
+type StatusJob = mpsc::Receiver<(PathBuf, Option<GitSnapshot>)>;
+type OpJob = mpsc::Receiver<Result<String, String>>;
+
+/// Hit areas recorded during the last render of the Changes section.
+#[derive(Debug, Default, Clone, Copy)]
+struct ChangesLayout {
+    header_checkbox: Option<Rect>,
+    list: Option<Rect>,
+    input: Option<Rect>,
+    commit_button: Option<Rect>,
+    push_button: Option<Rect>,
 }
 
 #[derive(Debug)]
@@ -56,10 +92,19 @@ pub struct FileTree {
     scroll: usize,
     hover: Option<usize>,
     last_refresh: Option<Instant>,
-    /// Rows area from the last render (inside the border, below the title).
+    /// Tree rows area from the last render (inside the border, below the title).
     rows_area: Option<Rect>,
     /// Whole panel area from the last render.
     panel_area: Option<Rect>,
+    /// `None` until the first `git status` finishes, or when not a git repo.
+    git: Option<GitSnapshot>,
+    status_job: Option<StatusJob>,
+    op_job: Option<(GitOp, OpJob)>,
+    changes_scroll: usize,
+    changes_hover: Option<usize>,
+    changes_layout: ChangesLayout,
+    commit_message: String,
+    commit_focused: bool,
 }
 
 impl Default for FileTree {
@@ -80,6 +125,14 @@ impl FileTree {
             last_refresh: None,
             rows_area: None,
             panel_area: None,
+            git: None,
+            status_job: None,
+            op_job: None,
+            changes_scroll: 0,
+            changes_hover: None,
+            changes_layout: ChangesLayout::default(),
+            commit_message: String::new(),
+            commit_focused: false,
         }
     }
 
@@ -89,6 +142,8 @@ impl FileTree {
         if !self.visible {
             self.panel_area = None;
             self.rows_area = None;
+            self.changes_layout = ChangesLayout::default();
+            self.commit_focused = false;
         }
         self.visible
     }
@@ -115,7 +170,15 @@ impl FileTree {
         &self.rows
     }
 
-    /// Points the tree at `root`, resetting state when the workspace changes.
+    pub fn git(&self) -> Option<&GitSnapshot> {
+        self.git.as_ref()
+    }
+
+    pub fn commit_message(&self) -> &str {
+        &self.commit_message
+    }
+
+    /// Points the panel at `root`, resetting state when the workspace changes.
     pub fn set_root(&mut self, root: &Path) {
         if self.root.as_deref() == Some(root) {
             return;
@@ -125,6 +188,10 @@ impl FileTree {
         self.scroll = 0;
         self.hover = None;
         self.last_refresh = None;
+        self.git = None;
+        self.status_job = None;
+        self.changes_scroll = 0;
+        self.changes_hover = None;
     }
 
     fn refresh_if_stale(&mut self) {
@@ -148,6 +215,7 @@ impl FileTree {
         self.push_children(&root, 0, &mut rows);
         self.rows = rows;
         self.clamp_scroll();
+        self.spawn_status_job();
     }
 
     fn push_children(&self, dir: &Path, depth: usize, rows: &mut Vec<TreeRow>) {
@@ -161,6 +229,225 @@ impl FileTree {
         }
     }
 
+    // ---- git status / operations -------------------------------------
+
+    fn spawn_status_job(&mut self) {
+        // Skip while an operation runs; its completion triggers a fresh status.
+        if self.status_job.is_some() || self.op_job.is_some() {
+            return;
+        }
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        let (tx, rx) = mpsc::channel();
+        self.status_job = Some(rx);
+        std::thread::spawn(move || {
+            let snapshot = git_changes::load_snapshot(&root);
+            let _ = tx.send((root, snapshot));
+        });
+    }
+
+    fn apply_status(&mut self, root: PathBuf, snapshot: Option<GitSnapshot>) {
+        if self.root.as_deref() == Some(root.as_path()) {
+            self.git = snapshot;
+            self.clamp_changes_scroll();
+        }
+    }
+
+    fn start_op(&mut self, op: GitOp) {
+        if self.op_job.is_some() {
+            return;
+        }
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        // A status started before this op would be stale when it lands.
+        self.status_job = None;
+        let (tx, rx) = mpsc::channel();
+        let job_op = op.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(git_changes::run_op(&root, &job_op));
+        });
+        self.op_job = Some((op, rx));
+    }
+
+    fn finish_op(&mut self, op: GitOp, result: Result<String, String>) {
+        match (&op, result) {
+            (GitOp::Commit(_), Ok(message)) => {
+                self.commit_message.clear();
+                notify(message, ToastLevel::Info);
+            }
+            (_, Ok(message)) if op.reports() => notify(message, ToastLevel::Info),
+            (_, Ok(_)) => {}
+            (_, Err(err)) => {
+                let what = match op {
+                    GitOp::Stage(_) => "Stage",
+                    GitOp::Unstage(_) => "Unstage",
+                    GitOp::Commit(_) => "Commit",
+                    GitOp::Push => "Push",
+                };
+                notify(format!("{what} failed: {err}"), ToastLevel::Error);
+            }
+        }
+        self.spawn_status_job();
+    }
+
+    /// Applies finished background work. Called every render.
+    fn poll_jobs(&mut self) {
+        if let Some(rx) = &self.status_job {
+            match rx.try_recv() {
+                Ok((root, snapshot)) => {
+                    self.status_job = None;
+                    self.apply_status(root, snapshot);
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => self.status_job = None,
+            }
+        }
+        if let Some((_, rx)) = &self.op_job {
+            match rx.try_recv() {
+                Ok(result) => {
+                    let (op, _) = self.op_job.take().expect("op job present");
+                    self.finish_op(op, result);
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => self.op_job = None,
+            }
+        }
+    }
+
+    /// Blocks until background git work finishes. Test helper.
+    #[cfg(test)]
+    fn wait_for_git(&mut self) {
+        if let Some((op, rx)) = self.op_job.take() {
+            if let Ok(result) = rx.recv() {
+                self.finish_op(op, result);
+            }
+        }
+        if let Some(rx) = self.status_job.take() {
+            if let Ok((root, snapshot)) = rx.recv() {
+                self.apply_status(root, snapshot);
+            }
+        }
+    }
+
+    fn toggle_stage(&mut self, index: usize) {
+        let Some(change) = self.git.as_ref().and_then(|g| g.changes.get(index)) else {
+            return;
+        };
+        let mut paths = vec![change.rel.clone()];
+        paths.extend(change.orig_rel.clone());
+        let op = if change.stage == StageState::Staged {
+            GitOp::Unstage(paths)
+        } else {
+            GitOp::Stage(paths)
+        };
+        self.start_op(op);
+    }
+
+    fn toggle_stage_all(&mut self) {
+        let Some(git) = &self.git else {
+            return;
+        };
+        if git.changes.is_empty() {
+            return;
+        }
+        let all_staged = git.changes.iter().all(|c| c.stage == StageState::Staged);
+        let paths = vec![".".to_string()];
+        self.start_op(if all_staged {
+            GitOp::Unstage(paths)
+        } else {
+            GitOp::Stage(paths)
+        });
+    }
+
+    /// Starts a commit of the staged changes. Returns `false` (and explains
+    /// why in a toast) when there is nothing to commit yet.
+    pub fn commit(&mut self) -> bool {
+        if self.op_job.is_some() {
+            return false;
+        }
+        let message = self.commit_message.trim().to_string();
+        if message.is_empty() {
+            notify("Write a commit message first", ToastLevel::Warning);
+            return false;
+        }
+        if self.git.as_ref().is_none_or(|g| g.staged_count() == 0) {
+            notify(
+                "Nothing staged. Tick files in Changes to stage them.",
+                ToastLevel::Warning,
+            );
+            return false;
+        }
+        self.start_op(GitOp::Commit(message));
+        true
+    }
+
+    pub fn push(&mut self) {
+        if self.op_job.is_some() {
+            return;
+        }
+        if let Some(git) = &self.git {
+            if git.upstream.is_some() && git.ahead == 0 {
+                notify("Nothing to push", ToastLevel::Info);
+                return;
+            }
+        }
+        self.start_op(GitOp::Push);
+    }
+
+    // ---- commit message input ------------------------------------------
+
+    pub fn set_commit_focus(&mut self, focused: bool) {
+        self.commit_focused = focused;
+    }
+
+    pub fn commit_input_contains(&self, position: Position) -> bool {
+        self.changes_layout
+            .input
+            .is_some_and(|area| area.contains(position))
+    }
+
+    pub fn insert_commit_text(&mut self, text: &str) {
+        let text = text.replace(['\r', '\n'], " ");
+        self.commit_message.push_str(&text);
+    }
+
+    pub fn handle_commit_key(&mut self, key: KeyEvent) -> CommitKeyAction {
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        match key.code {
+            KeyCode::Esc => CommitKeyAction::Blur,
+            KeyCode::Enter => {
+                if self.commit() {
+                    CommitKeyAction::Blur
+                } else {
+                    CommitKeyAction::Continue
+                }
+            }
+            KeyCode::Backspace => {
+                self.commit_message.pop();
+                CommitKeyAction::Continue
+            }
+            KeyCode::Char('u') if ctrl => {
+                self.commit_message.clear();
+                CommitKeyAction::Continue
+            }
+            KeyCode::Char('w') if ctrl => {
+                let trimmed = self.commit_message.trim_end();
+                let cut = trimmed.rfind(' ').map_or(0, |i| i + 1);
+                self.commit_message.truncate(cut);
+                CommitKeyAction::Continue
+            }
+            KeyCode::Char(c) if !ctrl && !key.modifiers.contains(KeyModifiers::ALT) => {
+                self.commit_message.push(c);
+                CommitKeyAction::Continue
+            }
+            _ => CommitKeyAction::Continue,
+        }
+    }
+
+    // ---- scrolling / hit testing ---------------------------------------
+
     fn visible_height(&self) -> usize {
         self.rows_area.map(|a| a.height as usize).unwrap_or(0)
     }
@@ -168,6 +455,15 @@ impl FileTree {
     fn clamp_scroll(&mut self) {
         let max = self.rows.len().saturating_sub(self.visible_height().max(1));
         self.scroll = self.scroll.min(max);
+    }
+
+    fn clamp_changes_scroll(&mut self) {
+        let len = self.git.as_ref().map_or(0, |g| g.changes.len());
+        let height = self
+            .changes_layout
+            .list
+            .map_or(1, |a| a.height.max(1) as usize);
+        self.changes_scroll = self.changes_scroll.min(len.saturating_sub(height));
     }
 
     fn row_at(&self, position: Position) -> Option<usize> {
@@ -179,35 +475,85 @@ impl FileTree {
         (index < self.rows.len()).then_some(index)
     }
 
+    fn change_at(&self, position: Position) -> Option<usize> {
+        let area = self.changes_layout.list?;
+        if !area.contains(position) {
+            return None;
+        }
+        let index = self.changes_scroll + (position.y - area.y) as usize;
+        (index < self.git.as_ref().map_or(0, |g| g.changes.len())).then_some(index)
+    }
+
     pub fn contains(&self, position: Position) -> bool {
         self.panel_area.is_some_and(|area| area.contains(position))
     }
 
-    pub fn handle_mouse(&mut self, mouse: ratatui::crossterm::event::MouseEvent) -> FileTreeAction {
+    pub fn handle_mouse(&mut self, mouse: MouseEvent) -> FileTreeAction {
         use ratatui::crossterm::event::{MouseButton, MouseEventKind};
         let position = Position::new(mouse.column, mouse.row);
         if !self.contains(position) {
             self.hover = None;
+            self.changes_hover = None;
             return FileTreeAction::NotHandled;
         }
+        let layout = self.changes_layout;
+        let hit = |area: Option<Rect>| area.is_some_and(|a| a.contains(position));
+        let in_changes = hit(layout.list);
         match mouse.kind {
+            MouseEventKind::ScrollDown if in_changes => {
+                self.changes_scroll = self.changes_scroll.saturating_add(SCROLL_STEP);
+                self.clamp_changes_scroll();
+            }
+            MouseEventKind::ScrollUp if in_changes => {
+                self.changes_scroll = self.changes_scroll.saturating_sub(SCROLL_STEP);
+            }
             MouseEventKind::ScrollDown => {
                 self.scroll = self.scroll.saturating_add(SCROLL_STEP);
                 self.clamp_scroll();
-                FileTreeAction::Handled
             }
             MouseEventKind::ScrollUp => {
                 self.scroll = self.scroll.saturating_sub(SCROLL_STEP);
-                FileTreeAction::Handled
             }
             MouseEventKind::Moved => {
                 self.hover = self.row_at(position);
-                FileTreeAction::Handled
+                self.changes_hover = self.change_at(position);
             }
-            MouseEventKind::Down(MouseButton::Left) => match self.row_at(position) {
-                Some(index) => self.activate(index),
-                None => FileTreeAction::Handled,
-            },
+            MouseEventKind::Down(MouseButton::Left) => {
+                if hit(layout.input) {
+                    return FileTreeAction::FocusCommitInput;
+                }
+                if hit(layout.commit_button) {
+                    self.commit();
+                } else if hit(layout.push_button) {
+                    self.push();
+                } else if hit(layout.header_checkbox) {
+                    self.toggle_stage_all();
+                } else if in_changes {
+                    return self.click_change(position);
+                } else if let Some(index) = self.row_at(position) {
+                    return self.activate(index);
+                }
+            }
+            _ => {}
+        }
+        FileTreeAction::Handled
+    }
+
+    /// Checkbox column toggles staging; the rest of the row mentions the file.
+    fn click_change(&mut self, position: Position) -> FileTreeAction {
+        let Some(index) = self.change_at(position) else {
+            return FileTreeAction::Handled;
+        };
+        let list = self.changes_layout.list.expect("list area while clicking");
+        if position.x < list.x + 4 {
+            self.toggle_stage(index);
+            return FileTreeAction::Handled;
+        }
+        match self.git.as_ref().and_then(|g| g.changes.get(index)) {
+            // Deleted files no longer exist, so there is nothing to mention.
+            Some(change) if change.kind != ChangeKind::Deleted => {
+                FileTreeAction::InsertMention(change.rel.clone())
+            }
             _ => FileTreeAction::Handled,
         }
     }
@@ -233,8 +579,11 @@ impl FileTree {
         FileTreeAction::InsertMention(relative)
     }
 
+    // ---- rendering --------------------------------------------------------
+
     pub fn render(&mut self, f: &mut Frame, area: Rect, colors: &ThemeColors) {
         self.panel_area = Some(area);
+        self.poll_jobs();
         self.refresh_if_stale();
 
         let block = Block::default()
@@ -245,6 +594,7 @@ impl FileTree {
         f.render_widget(block, area);
         if inner.width < 4 || inner.height < 2 {
             self.rows_area = None;
+            self.changes_layout = ChangesLayout::default();
             return;
         }
 
@@ -254,39 +604,52 @@ impl FileTree {
             .and_then(|root| root.file_name())
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_else(|| "Project".to_string());
-        let title_area = Rect { height: 1, ..inner };
-        let title_line = Line::from(Span::styled(
-            truncate(&format!(" {title}"), inner.width as usize),
-            Style::default()
-                .fg(colors.primary)
-                .add_modifier(Modifier::BOLD),
-        ));
-        f.render_widget(Paragraph::new(title_line), title_area);
+        f.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                truncate(&format!(" {title}"), inner.width as usize),
+                Style::default()
+                    .fg(colors.primary)
+                    .add_modifier(Modifier::BOLD),
+            ))),
+            Rect { height: 1, ..inner },
+        );
 
-        let rows_area = Rect {
+        let body = Rect {
             y: inner.y + 1,
             height: inner.height - 1,
             ..inner
         };
+        let (rows_area, changes_section) = self.split_body(body);
         self.rows_area = Some(rows_area);
         self.clamp_scroll();
+        self.render_tree(f, rows_area, colors);
+        match changes_section {
+            Some(section) => self.render_changes(f, section, colors),
+            None => self.changes_layout = ChangesLayout::default(),
+        }
+    }
 
-        if self.rows.is_empty() {
-            let empty = Line::from(Span::styled(
-                " (empty)",
-                Style::default().fg(colors.text_weak),
-            ));
-            f.render_widget(Paragraph::new(empty), rows_area);
+    fn render_tree(&self, f: &mut Frame, area: Rect, colors: &ThemeColors) {
+        if area.height == 0 {
             return;
         }
-
-        let width = rows_area.width as usize;
+        if self.rows.is_empty() {
+            f.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    " (empty)",
+                    Style::default().fg(colors.text_weak),
+                ))),
+                area,
+            );
+            return;
+        }
+        let width = area.width as usize;
         let lines: Vec<Line> = self
             .rows
             .iter()
             .enumerate()
             .skip(self.scroll)
-            .take(rows_area.height as usize)
+            .take(area.height as usize)
             .map(|(index, row)| {
                 let marker = if !row.is_dir {
                     "  "
@@ -308,8 +671,303 @@ impl FileTree {
                 Line::from(Span::styled(pad(&truncate(&text, width), width), style))
             })
             .collect();
-        f.render_widget(Paragraph::new(lines), rows_area);
+        f.render_widget(Paragraph::new(lines), area);
     }
+
+    /// Splits the body under the title into `(tree, changes section)`. The
+    /// section takes what it needs up to half the body, and is omitted
+    /// outside git repos or when the panel is too short.
+    fn split_body(&self, body: Rect) -> (Rect, Option<Rect>) {
+        let Some(git) = &self.git else {
+            return (body, None);
+        };
+        if body.height < MIN_CHANGES_HEIGHT + 2 {
+            return (body, None);
+        }
+        // header + rows + message box + buttons
+        let wanted = git.changes.len().max(1) as u16 + 3;
+        let cap = (body.height / 2).max(MIN_CHANGES_HEIGHT);
+        let height = wanted.min(cap);
+        let tree = Rect {
+            height: body.height - height,
+            ..body
+        };
+        let section = Rect {
+            y: body.y + tree.height,
+            height,
+            ..body
+        };
+        (tree, Some(section))
+    }
+
+    fn render_changes(&mut self, f: &mut Frame, section: Rect, colors: &ThemeColors) {
+        let width = section.width as usize;
+        let row = |offset: u16| Rect {
+            y: section.y + offset,
+            height: 1,
+            ..section
+        };
+        let header_area = row(0);
+        let list = Rect {
+            y: section.y + 1,
+            height: section.height - 3,
+            ..section
+        };
+        let input_area = row(section.height - 2);
+        let buttons_area = row(section.height - 1);
+        self.changes_layout = ChangesLayout {
+            header_checkbox: Some(Rect {
+                x: header_area.x + 2,
+                width: 3,
+                ..header_area
+            }),
+            list: Some(list),
+            input: Some(input_area),
+            commit_button: None,
+            push_button: None,
+        };
+        self.clamp_changes_scroll();
+        let Some(git) = self.git.as_ref() else {
+            return;
+        };
+
+        // Header: ─ [x] Changes (N) ─────
+        let all = if git.changes.is_empty() {
+            StageState::Unstaged
+        } else if git.changes.iter().all(|c| c.stage == StageState::Staged) {
+            StageState::Staged
+        } else if git.staged_count() > 0 {
+            StageState::Partial
+        } else {
+            StageState::Unstaged
+        };
+        let weak_bold = Style::default()
+            .fg(colors.text_weak)
+            .add_modifier(Modifier::BOLD);
+        let label = format!(" Changes ({}) ", git.changes.len());
+        let used = 2 + 3 + UnicodeWidthStr::width(label.as_str());
+        f.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::styled("─ ", weak_bold),
+                Span::styled(all.checkbox(), checkbox_style(all, colors)),
+                Span::styled(label, weak_bold),
+                Span::styled("─".repeat(width.saturating_sub(used)), weak_bold),
+            ])),
+            header_area,
+        );
+
+        // File rows: " [x] M path"
+        if git.changes.is_empty() {
+            f.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    " No changes",
+                    Style::default().fg(colors.text_weak),
+                ))),
+                list,
+            );
+        } else {
+            let path_width = width.saturating_sub(7);
+            let lines: Vec<Line> = git
+                .changes
+                .iter()
+                .enumerate()
+                .skip(self.changes_scroll)
+                .take(list.height as usize)
+                .map(|(index, change)| {
+                    let hovered = self.changes_hover == Some(index);
+                    let bg = |style: Style| {
+                        if hovered {
+                            style.bg(colors.background_element)
+                        } else {
+                            style
+                        }
+                    };
+                    let mut path_style = Style::default().fg(colors.text);
+                    if change.kind == ChangeKind::Deleted {
+                        path_style = path_style
+                            .fg(colors.text_weak)
+                            .add_modifier(Modifier::CROSSED_OUT);
+                    }
+                    Line::from(vec![
+                        Span::styled(" ", bg(Style::default())),
+                        Span::styled(
+                            change.stage.checkbox(),
+                            bg(checkbox_style(change.stage, colors)),
+                        ),
+                        Span::styled(
+                            format!(" {} ", change.kind.badge()),
+                            bg(Style::default()
+                                .fg(kind_color(change.kind, colors))
+                                .add_modifier(Modifier::BOLD)),
+                        ),
+                        Span::styled(
+                            pad(&truncate_left(&change.rel, path_width), path_width),
+                            bg(path_style),
+                        ),
+                    ])
+                })
+                .collect();
+            f.render_widget(Paragraph::new(lines), list);
+        }
+
+        // Commit message box.
+        let field_width = width.saturating_sub(2);
+        let (text, style) = if self.commit_message.is_empty() && !self.commit_focused {
+            (
+                COMMIT_PLACEHOLDER.to_string(),
+                Style::default().fg(colors.text_weak),
+            )
+        } else {
+            // Keep the end (where typing happens) visible.
+            (
+                truncate_left(&self.commit_message, field_width.saturating_sub(1)),
+                Style::default().fg(colors.text),
+            )
+        };
+        let field_bg = if self.commit_focused {
+            colors.border_focus
+        } else {
+            colors.background_element
+        };
+        f.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                pad(&format!(" {text}"), width),
+                style.bg(blend_bg(field_bg, colors)),
+            ))),
+            input_area,
+        );
+        if self.commit_focused {
+            let cursor_x = input_area.x + 1 + UnicodeWidthStr::width(text.as_str()) as u16;
+            f.set_cursor_position(Position::new(
+                cursor_x.min(input_area.right().saturating_sub(1)),
+                input_area.y,
+            ));
+        }
+
+        // Buttons: [Commit] [Push ↑2↓1] branch   (or the running op label)
+        if let Some((op, _)) = &self.op_job {
+            f.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    format!(" {}", op.label()),
+                    Style::default().fg(colors.warning),
+                ))),
+                buttons_area,
+            );
+            return;
+        }
+        let can_commit = git.staged_count() > 0 && !self.commit_message.trim().is_empty();
+        let commit_label = "[Commit]";
+        let push_label = match (&git.upstream, git.ahead, git.behind) {
+            (None, _, _) => "[Publish]".to_string(),
+            (Some(_), ahead, behind) => {
+                let mut label = "[Push".to_string();
+                if ahead > 0 {
+                    label.push_str(&format!(" ↑{ahead}"));
+                }
+                if behind > 0 {
+                    label.push_str(&format!(" ↓{behind}"));
+                }
+                label.push(']');
+                label
+            }
+        };
+        let can_push = git.upstream.is_none() || git.ahead > 0;
+        let button = |enabled: bool, color: Color| {
+            if enabled {
+                Style::default().fg(color).add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(colors.text_weak)
+            }
+        };
+        let commit_w = UnicodeWidthStr::width(commit_label) as u16;
+        let push_w = UnicodeWidthStr::width(push_label.as_str()) as u16;
+        let x = buttons_area.x + 1;
+        self.changes_layout.commit_button = Some(Rect {
+            x,
+            width: commit_w.min(buttons_area.width.saturating_sub(1)),
+            ..buttons_area
+        });
+        let push_x = x + commit_w + 1;
+        if push_x + push_w <= buttons_area.right() {
+            self.changes_layout.push_button = Some(Rect {
+                x: push_x,
+                width: push_w,
+                ..buttons_area
+            });
+        }
+        let used = 1 + commit_w as usize + 1 + push_w as usize + 1;
+        let branch = git.branch.as_deref().unwrap_or("detached");
+        let branch = truncate(branch, width.saturating_sub(used));
+        f.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::raw(" "),
+                Span::styled(commit_label, button(can_commit, colors.primary)),
+                Span::raw(" "),
+                Span::styled(push_label, button(can_push, colors.info)),
+                Span::raw(" "),
+                Span::styled(branch, Style::default().fg(colors.text_weak)),
+            ])),
+            buttons_area,
+        );
+    }
+}
+
+fn notify(message: impl Into<String>, level: ToastLevel) {
+    crate::push_toast(Toast::new(
+        message.into(),
+        level,
+        Some(Duration::from_secs(TOAST_SECS)),
+    ));
+}
+
+fn kind_color(kind: ChangeKind, colors: &ThemeColors) -> Color {
+    match kind {
+        ChangeKind::Modified => colors.warning,
+        ChangeKind::Added | ChangeKind::Untracked => colors.success,
+        ChangeKind::Deleted | ChangeKind::Conflict => colors.error,
+        ChangeKind::Renamed => colors.info,
+    }
+}
+
+fn checkbox_style(state: StageState, colors: &ThemeColors) -> Style {
+    match state {
+        StageState::Staged => Style::default()
+            .fg(colors.primary)
+            .add_modifier(Modifier::BOLD),
+        StageState::Partial => Style::default().fg(colors.primary),
+        StageState::Unstaged => Style::default().fg(colors.text_weak),
+    }
+}
+
+/// Transparent themes use `Color::Reset` backgrounds; keep the field visible.
+fn blend_bg(color: Color, colors: &ThemeColors) -> Color {
+    if color == Color::Reset {
+        colors.border
+    } else {
+        color
+    }
+}
+
+/// Keeps the end of a path (the file name) when it is too long: `…/b/c.rs`.
+fn truncate_left(text: &str, width: usize) -> String {
+    if UnicodeWidthStr::width(text) <= width {
+        return text.to_string();
+    }
+    if width == 0 {
+        return String::new();
+    }
+    let mut kept: Vec<char> = Vec::new();
+    let mut used = 1; // the ellipsis
+    for ch in text.chars().rev() {
+        let w = unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0);
+        if used + w > width {
+            break;
+        }
+        kept.push(ch);
+        used += w;
+    }
+    kept.reverse();
+    format!("…{}", kept.into_iter().collect::<String>())
 }
 
 /// Lists one directory: dirs first, then files, case-insensitive by name.
@@ -343,6 +1001,9 @@ fn truncate(text: &str, width: usize) -> String {
     if UnicodeWidthStr::width(text) <= width {
         return text.to_string();
     }
+    if width == 0 {
+        return String::new();
+    }
     let mut out = String::new();
     let mut used = 0;
     for ch in text.chars() {
@@ -364,8 +1025,9 @@ fn pad(text: &str, width: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::git_changes::test_support::{git, repo};
     use super::*;
-    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    use ratatui::crossterm::event::{KeyEventKind, KeyEventState, MouseButton, MouseEventKind};
     use ratatui::{backend::TestBackend, Terminal};
     use std::fs;
 
@@ -407,6 +1069,13 @@ mod tests {
             .join("\n")
     }
 
+    /// Renders until background git work has landed.
+    fn settle(tree: &mut FileTree, width: u16, height: u16) -> String {
+        render(tree, width, height);
+        tree.wait_for_git();
+        render(tree, width, height)
+    }
+
     fn click(x: u16, y: u16) -> MouseEvent {
         MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
@@ -414,6 +1083,22 @@ mod tests {
             row: y,
             modifiers: KeyModifiers::NONE,
         }
+    }
+
+    fn key(code: KeyCode) -> KeyEvent {
+        KeyEvent {
+            code,
+            modifiers: KeyModifiers::NONE,
+            kind: KeyEventKind::Press,
+            state: KeyEventState::NONE,
+        }
+    }
+
+    fn line_with(screen: &str, needle: &str) -> usize {
+        screen
+            .lines()
+            .position(|l| l.contains(needle))
+            .unwrap_or_else(|| panic!("{needle:?} not on screen:\n{screen}"))
     }
 
     #[test]
@@ -448,7 +1133,6 @@ mod tests {
             tree.handle_mouse(click(3, 3)),
             FileTreeAction::InsertMention("src/main.rs".to_string())
         );
-        // Collapse again.
         tree.handle_mouse(click(3, 1));
         assert_eq!(names(&tree).len(), 4);
     }
@@ -507,5 +1191,156 @@ mod tests {
         assert_eq!(tree.scroll, 1);
         tree.handle_mouse(scroll(MouseEventKind::ScrollUp));
         assert_eq!(tree.scroll, 0);
+    }
+
+    #[test]
+    fn non_git_workspace_has_no_changes_section() {
+        let dir = project();
+        let mut tree = FileTree::new(true);
+        tree.set_root(dir.path());
+        let screen = settle(&mut tree, 32, 20);
+        assert!(!screen.contains("Changes"), "{screen}");
+        assert!(!screen.contains("[Commit]"), "{screen}");
+    }
+
+    #[test]
+    fn changes_section_shows_checkboxes_message_box_and_buttons() {
+        let dir = repo();
+        let mut tree = FileTree::new(true);
+        tree.set_root(dir.path());
+        let screen = settle(&mut tree, 32, 24);
+        let header = line_with(&screen, "Changes (4)");
+        let lines: Vec<&str> = screen.lines().collect();
+        assert!(lines[header].contains("[~]"), "{screen}");
+        assert!(lines[header + 1].contains("[ ] D gone.txt"), "{screen}");
+        assert!(lines[header + 2].contains("[x] R renamed.txt"), "{screen}");
+        assert!(lines[header + 3].contains("[ ] M src/main.rs"), "{screen}");
+        assert!(lines[header + 5].contains(COMMIT_PLACEHOLDER), "{screen}");
+        assert!(
+            lines[header + 6].contains("[Commit] [Publish] main"),
+            "{screen}"
+        );
+        // Tree entries sit above the section.
+        assert!(
+            lines[..header].iter().any(|l| l.contains("src/")),
+            "{screen}"
+        );
+    }
+
+    #[test]
+    fn clicking_rows_stages_or_mentions_and_header_stages_all() {
+        let dir = repo();
+        let mut tree = FileTree::new(true);
+        tree.set_root(dir.path());
+        let screen = settle(&mut tree, 32, 24);
+        let main_rs = line_with(&screen, "src/main.rs") as u16;
+
+        // Path column mentions the file.
+        assert_eq!(
+            tree.handle_mouse(click(12, main_rs)),
+            FileTreeAction::InsertMention("src/main.rs".to_string())
+        );
+        // Checkbox column stages it.
+        assert_eq!(
+            tree.handle_mouse(click(3, main_rs)),
+            FileTreeAction::Handled
+        );
+        let screen = settle(&mut tree, 32, 24);
+        assert!(screen.contains("[x] M src/main.rs"), "{screen}");
+
+        // Header checkbox stages everything, then unstages everything.
+        let header = line_with(&screen, "Changes (4)") as u16;
+        tree.handle_mouse(click(4, header));
+        settle(&mut tree, 32, 24);
+        assert_eq!(tree.git().unwrap().staged_count(), 4);
+        tree.handle_mouse(click(4, header));
+        settle(&mut tree, 32, 24);
+        assert_eq!(tree.git().unwrap().staged_count(), 0);
+    }
+
+    #[test]
+    fn typing_a_message_and_pressing_enter_commits_staged_files() {
+        let dir = repo();
+        let mut tree = FileTree::new(true);
+        tree.set_root(dir.path());
+        let screen = settle(&mut tree, 32, 24);
+        let input = line_with(&screen, COMMIT_PLACEHOLDER) as u16;
+        assert_eq!(
+            tree.handle_mouse(click(5, input)),
+            FileTreeAction::FocusCommitInput
+        );
+        tree.set_commit_focus(true);
+
+        // Enter with an empty message does not commit and keeps focus.
+        assert_eq!(
+            tree.handle_commit_key(key(KeyCode::Enter)),
+            CommitKeyAction::Continue
+        );
+        for c in "rename filex".chars() {
+            tree.handle_commit_key(key(KeyCode::Char(c)));
+        }
+        tree.handle_commit_key(key(KeyCode::Backspace));
+        assert_eq!(tree.commit_message(), "rename file");
+        assert_eq!(
+            tree.handle_commit_key(key(KeyCode::Enter)),
+            CommitKeyAction::Blur
+        );
+        tree.set_commit_focus(false);
+        let screen = settle(&mut tree, 32, 24);
+
+        // The staged rename was committed; the message box is cleared.
+        assert_eq!(tree.commit_message(), "");
+        assert!(screen.contains("Changes (3)"), "{screen}");
+        // renamed.txt is now a normal tracked file: in the tree, not in Changes.
+        assert!(tree
+            .git()
+            .unwrap()
+            .changes
+            .iter()
+            .all(|c| c.rel != "renamed.txt"));
+        let log = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir.path())
+            .args(["log", "-1", "--format=%s"])
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&log.stdout).trim(), "rename file");
+    }
+
+    #[test]
+    fn push_button_publishes_then_shows_ahead_count() {
+        let remote = tempfile::tempdir().unwrap();
+        git(remote.path(), &["init", "-q", "--bare"]);
+        let dir = repo();
+        git(
+            dir.path(),
+            &["remote", "add", "origin", remote.path().to_str().unwrap()],
+        );
+        let mut tree = FileTree::new(true);
+        tree.set_root(dir.path());
+        let screen = settle(&mut tree, 32, 24);
+        let buttons = line_with(&screen, "[Publish]") as u16;
+        // "[Commit]" spans x=2..10 inside the border; "[Publish]" starts at 11.
+        tree.handle_mouse(click(12, buttons));
+        let screen = settle(&mut tree, 32, 24);
+        assert!(screen.contains("[Push]"), "{screen}");
+        assert_eq!(tree.git().unwrap().upstream.as_deref(), Some("origin/main"));
+
+        tree.insert_commit_text("ship\nit");
+        assert_eq!(tree.commit_message(), "ship it");
+        assert!(tree.commit());
+        let screen = settle(&mut tree, 32, 24);
+        assert!(screen.contains("[Push ↑1]"), "{screen}");
+    }
+
+    #[test]
+    fn long_change_paths_keep_the_file_name() {
+        assert_eq!(
+            // 13 cells: the ellipsis plus the 12-char file name.
+            truncate_left("src/ui/components/file_tree.rs", 13),
+            "…file_tree.rs"
+        );
+        assert_eq!(truncate_left("short.rs", 12), "short.rs");
+        assert_eq!(truncate_left("abc", 0), "");
     }
 }

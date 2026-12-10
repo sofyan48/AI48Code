@@ -143,6 +143,14 @@ Once you're in AI48Code:
 
 The project tree on the right lists the active workspace (`.gitignore`d files and `.git/` are hidden). Click a folder to expand or collapse it, click a file to insert `@path` into your prompt, and scroll with the mouse wheel. It hides automatically when the terminal is narrower than 92 columns, and the on/off choice is remembered.
 
+In a git repository, a **Changes** section below the tree works like a small git panel:
+
+- Each file shows a stage checkbox (`[ ]` unstaged, `[~]` partly staged, `[x]` staged) and its status: `M` modified, `A` added, `U` untracked, `D` deleted, `R` renamed, `!` conflict. Click the checkbox to stage or unstage the file, or the checkbox in the header to stage or unstage everything. Click the file name to insert `@path` into your prompt.
+- Click **Commit message**, type a message, and press Enter (or click **[Commit]**) to commit the staged files. Esc leaves the message box.
+- **[Push ↑n]** pushes your commits (`↓n` means the remote is ahead). On a branch without an upstream the button reads **[Publish]** and runs `git push -u origin HEAD`.
+
+Git runs in the background and never prompts in the terminal: if a push needs credentials that are not already available (SSH agent, credential helper), it fails with an error toast instead of hanging. The list refreshes every few seconds.
+
 ---
 
 ## Where your data lives
